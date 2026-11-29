@@ -565,6 +565,7 @@ export default {
     'build.title': 'Build {iso}',
     'build.license': 'Licencia AGPL-3.0',
     'build.licenseTitle': 'GNU Affero General Public License, versión 3 o posterior',
+    'build.source': 'Código fuente',
 
     // ui/charts.js
     'chart.atTime': '{text} a las {time}',

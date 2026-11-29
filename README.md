@@ -602,7 +602,7 @@ Dockerfile, Caddyfile, compose.yml         container com HTTPS automático; o Ca
 
 ### Versões
 
-O número da versão fica no arquivo `VERSION` (ex.: `0.001`) e aparece no rodapé junto com a data do build ("Versão 0.001 · 28/11/2026 07:27"). Para uma versão nova: troque o número em `VERSION`, descreva as mudanças no topo do [CHANGELOG.md](CHANGELOG.md) e publique. A página aberta percebe o build novo pela data do build, independentemente do número.
+O número da versão fica no arquivo `VERSION` (ex.: `0.001`) e aparece no rodapé junto com a data do build, a licença e o código-fonte ("Versão 0.001 · 28/11/2026 07:27 · Licença AGPL-3.0 · Código-fonte"). "Licença" abre o texto dela (`LICENSE.txt`, copiado pelo `build.sh`), e "Código-fonte" abre o repositório (`SOURCE_URL`, em `config.js`). Para uma versão nova: troque o número em `VERSION`, descreva as mudanças no topo do [CHANGELOG.md](CHANGELOG.md) e publique. A página aberta percebe o build novo pela data do build, independentemente do número.
 
 ### Testes de ponta a ponta
 
@@ -703,7 +703,7 @@ A página vai com uma Content-Security-Policy (pelo `Caddyfile` no container e p
 
 ## Créditos e licenças
 
-**Licença:** o GlicoPage é software livre, sob a **GNU Affero General Public License, versão 3 ou posterior** (`AGPL-3.0-or-later`, arquivo [LICENSE](LICENSE)), a mesma licença do Nightscout e do AndroidAPS. Pode usar, estudar, modificar e redistribuir. Quem publicar na internet uma versão modificada precisa oferecer o código-fonte dela a quem usa a página (seção 13 da licença). Não há garantia de nenhum tipo (seções 15 e 16): o GlicoPage não é um dispositivo médico e não substitui a orientação da equipe de saúde.
+**Licença:** o GlicoPage é software livre, sob a **GNU Affero General Public License, versão 3 ou posterior** (`AGPL-3.0-or-later`, arquivo [LICENSE](LICENSE)), a mesma licença do Nightscout e do AndroidAPS. Pode usar, estudar, modificar e redistribuir. Quem publicar na internet uma versão modificada precisa oferecer o código-fonte dela a quem usa a página (seção 13 da licença). O rodapé da página tem o link do código-fonte: numa versão modificada, troque `SOURCE_URL` (em `app/js/config.js`) pelo endereço do seu repositório. Não há garantia de nenhum tipo (seções 15 e 16): o GlicoPage não é um dispositivo médico e não substitui a orientação da equipe de saúde.
 
 O que vem de fora, com a licença de cada peça, está em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

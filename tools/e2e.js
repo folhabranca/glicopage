@@ -200,8 +200,9 @@ async function tests(page) {
         JSON.stringify(exported));
     const build = await page.eval(`const a = $('build-info').querySelector('a'); const res = await fetch(a.href);
         return { text: $('build-info').textContent, visible: $('build-info').checkVisibility(), title: $('build-info').title,
+            source: $('build-info').querySelectorAll('a')[1]?.href.replace(/\\/$/, ''),
             license: { href: a.href, status: res.status, head: (await res.text()).slice(0, 80) } };`);
-    check('rodapé mostra a versão (arquivo VERSION), a data e hora do build e a licença, com o texto dela', build.visible && new RegExp(`^Versão ${Deno.readTextFileSync(`${ROOT}VERSION`).trim().replaceAll('.', '\\.')} · \\d\\d/\\d\\d/\\d{4} \\d\\d:\\d\\d · Licença AGPL-3\\.0$`).test(build.text)
+    check('rodapé mostra a versão (arquivo VERSION), a data e hora do build, a licença, com o texto dela, e o link do código-fonte', build.visible && new RegExp(`^Versão ${Deno.readTextFileSync(`${ROOT}VERSION`).trim().replaceAll('.', '\\.')} · \\d\\d/\\d\\d/\\d{4} \\d\\d:\\d\\d · Licença AGPL-3\\.0 · Código-fonte$`).test(build.text) && build.source === 'https://github.com/folhabranca/glicopage'
         && build.license.href.endsWith('/LICENSE.txt') && build.license.status === 200 && /GNU AFFERO GENERAL PUBLIC LICENSE/.test(build.license.head) && /^Build \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(build.title), JSON.stringify(build));
     const brand = await page.eval(`const manifest = await (await fetch('manifest.webmanifest')).json();
         return { title: document.title, h1: document.querySelector('.brand__name').textContent, tagline: document.querySelector('.brand__tagline').textContent,

@@ -105,6 +105,6 @@ Changes per version are listed in [CHANGELOG.md](CHANGELOG.md) (in Portuguese).
 
 ## License
 
-GlicoPage is free software under the **GNU Affero General Public License, version 3 or later** (`AGPL-3.0-or-later`, see [LICENSE](LICENSE)), the same license as Nightscout and AndroidAPS. If you publish a modified version on the internet, you must offer its source code to the people who use it. There is no warranty of any kind: GlicoPage is not a medical device and does not replace advice from your care team.
+GlicoPage is free software under the **GNU Affero General Public License, version 3 or later** (`AGPL-3.0-or-later`, see [LICENSE](LICENSE)), the same license as Nightscout and AndroidAPS. If you publish a modified version on the internet, you must offer its source code to the people who use it. The page footer links to the source code: in a modified version, change `SOURCE_URL` (in `app/js/config.js`) to your repository's address. There is no warranty of any kind: GlicoPage is not a medical device and does not replace advice from your care team.
 
 Third-party components and their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

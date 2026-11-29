@@ -12,6 +12,11 @@ export const RANGES = {
     tightHigh: 140
 };
 
+// Onde está o código-fonte (rodapé, ao lado da licença). A AGPL pede que quem usa uma versão
+// publicada tenha acesso ao código dela: quem publicar uma versão modificada troca este endereço
+// pelo do próprio repositório.
+export const SOURCE_URL = 'https://github.com/folhabranca/glicopage';
+
 export function setRanges(ranges) {
     Object.assign(RANGES, ranges);
 }

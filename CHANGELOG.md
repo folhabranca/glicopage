@@ -4,6 +4,14 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
+## 0.006 — 29/11/2026
+
+Link do código-fonte no rodapé, agora que o código está no GitHub.
+
+### Geral
+
+- Link do código-fonte no rodapé, ao lado da licença: o repositório no GitHub (`SOURCE_URL`, em `config.js`; quem publicar uma versão modificada troca pelo seu, como a AGPL pede).
+
 ## 0.005 — 29/11/2026
 
 Exportar os dados do relatório em CSV, IOB e COB sem cálculo padrão, contador de carboidratos nos outros idiomas e ajustes para publicar o código.
