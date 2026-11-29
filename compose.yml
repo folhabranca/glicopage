@@ -1,0 +1,37 @@
+services:
+  glicopage:
+    build:
+      context: .
+      args:
+        # Restrinja aos seus Nightscouts (recomendado), separados por espaço:
+        # NS_ORIGINS: "https://meu-ns.exemplo.com"
+        NS_ORIGINS: "https:"
+    image: glicopage:latest
+    container_name: glicopage
+    restart: unless-stopped
+    environment:
+      # O endereço da página. O DNS dele precisa apontar para este servidor, e as portas 80 e 443
+      # precisam chegar aqui: é por elas que o Let's Encrypt confere o domínio antes de emitir o
+      # certificado. Ponha DOMAIN=glicopage.seudominio.com.br num arquivo .env ao lado deste.
+      DOMAIN: "${DOMAIN:?defina DOMAIN no arquivo .env, por exemplo DOMAIN=glicopage.seudominio.com.br}"
+    ports:
+      - "80:80"         # desafio do Let's Encrypt e redirecionamento para HTTPS
+      - "443:443"       # HTTPS (HTTP/1.1 e HTTP/2)
+      - "443:443/udp"   # HTTP/3 (QUIC)
+    volumes:
+      # Certificados e a conta do ACME. Sem o volume, cada recriação pede certificados novos.
+      - caddy_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /config:mode=1777   # estado interno do Caddy (descartável)
+    # O Caddy roda sem root: libera as portas 80 e 443 só dentro do container, sem capabilities
+    sysctls:
+      - net.ipv4.ip_unprivileged_port_start=80
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  caddy_data:

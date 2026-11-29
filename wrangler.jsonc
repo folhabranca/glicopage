@@ -1,0 +1,18 @@
+// Publica dist/ no Cloudflare Workers como site estático (só "static assets", sem código no servidor).
+// Antes: NS_ORIGINS="https://seu-ns..." sh tools/pages-build.sh dist (gera dist/ com _headers e 404.html).
+// Depois: npx wrangler deploy. Veja o README.
+{
+  "name": "glicopage",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    // caminho que não existe: devolve dist/404.html com status 404, como o container
+    "not_found_handling": "404-page"
+  },
+  // Só pelo domínio próprio: o wrangler cria o registro DNS e o certificado na zona dele.
+  // TROQUE pelo seu domínio (a zona precisa estar na sua conta da Cloudflare) antes de publicar.
+  "routes": [{ "pattern": "glicopage.seudominio.com.br", "custom_domain": true }],
+  // Sem os endereços *.workers.dev nem os de prévia
+  "workers_dev": false,
+  "preview_urls": false
+}

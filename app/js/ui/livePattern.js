@@ -1,0 +1,49 @@
+// Padrão do dia para a estimativa pelo hábito do Tempo real (forecast.js, habitForecast): as
+// leituras dos últimos 14 dias, buscadas uma vez em segundo plano e refeitas a cada 6 h. Até
+// chegarem, a estimativa usa a mediana das leituras do dia. Fica só na memória da página.
+import { fetchEntries } from '../entries.js';
+import { normalizeEntries } from '../stats.js';
+import { dailyPattern, HABIT_DAYS } from '../forecast.js';
+import { onReset } from '../state.js';
+
+const MIN = 60 * 1000;
+const DAY = 24 * 60 * MIN;
+const MAX_AGE = 6 * 60 * MIN;
+
+let cache = null;   // { client, clock, at, pattern }
+let loading = null; // client da busca em andamento
+
+// O padrão já calculado (ou null); começa a busca quando falta ou passou de 6 h, e chama `onReady`
+// quando ela termina com um padrão novo
+export function livePattern(client, clock, onReady) {
+    if (!client) return null;
+    const fresh = cache && cache.client === client && cache.clock === clock;
+    if ((!fresh || Date.now() - cache.at > MAX_AGE) && loading !== client) load(client, clock, onReady);
+    return fresh ? cache.pattern : null;
+}
+
+async function load(client, clock, onReady) {
+    loading = client;
+    // fim arredondado a 30 min: o endereço não muda a cada leitura (api.js guarda as respostas)
+    const end = Math.floor((Date.now() - 10 * MIN) / (30 * MIN)) * 30 * MIN;
+    const start = end - HABIT_DAYS * DAY;
+    try {
+        const result = await fetchEntries(
+            (s, e, count) => client.getJson(`/api/v1/entries/sgv.json?count=${count}&find[date][$gte]=${s}&find[date][$lte]=${e}`),
+            start, end, { sliceMs: 2 * DAY, count: 2000, concurrency: 2 });
+        if (loading !== client) return;
+        cache = { client, clock, at: Date.now(), pattern: dailyPattern(normalizeEntries(result.entries, clock), { clock }) };
+        onReady?.();
+    } catch (err) {
+        // sem o padrão, a estimativa continua pela mediana do dia; tenta de novo em 6 h
+        if (loading === client) cache = { client, clock, at: Date.now(), pattern: cache?.client === client ? cache.pattern : null };
+        console.warn('[GlicoPage] padrão do dia indisponível:', err?.message || err);
+    } finally {
+        if (loading === client) loading = null;
+    }
+}
+
+onReset(() => {
+    cache = null;
+    loading = null;
+});

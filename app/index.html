@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>GlicoPage</title>
+    <!-- data e hora do build (UTC), preenchida pelo build.sh; vazia rodando direto de app/ -->
+    <meta name="glicopage-build" content="">
+    <meta name="glicopage-version" content="">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="GlicoPage">
+    <link rel="apple-touch-icon" href="icons/icon-180.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#0d1218">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+    <script src="js/boot.js"></script>
+
+    <header class="app-header screen-only">
+        <div class="app-header__inner">
+            <div class="brand">
+                <img class="brand__logo" src="icon.svg" alt="" width="32" height="32">
+                <div>
+                    <h1 class="brand__name">GlicoPage</h1>
+                    <p class="brand__tagline" data-i18n="ui.page.sua-glicose-sua-jornada">Sua glicose. Sua jornada.</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <div class="menu" id="conn-menu">
+                    <button id="conn-toggle" type="button" class="btn btn--sm" aria-haspopup="true" aria-expanded="false" aria-controls="conn-panel" title="Conexão e status do Nightscout" data-i18n-attr="title:ui.conn-toggle.title">
+                        <span id="conn-led" class="led"></span>
+                        <span id="conn-label" data-i18n="ui.conn-label">Desconectado</span>
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div id="conn-panel" class="menu__panel menu__panel--wide hidden">
+                        <div id="conn-status" class="stack stack--tight hidden">
+                            <h2 class="card__title" data-i18n="ui.conn-status.status-do-nightscout">Status do Nightscout</h2>
+                            <p class="health"><span id="health-led" class="led"></span><span id="health-text" data-i18n="ui.health-text">Verificando…</span></p>
+                            <div id="check-summary" class="diag-overview"></div>
+                            <p id="conn-meta" class="hint"><a id="live-ns-link" href="#" target="_blank" rel="noopener noreferrer"><span id="conn-host">--</span> ↗</a> · <span id="server-version">--</span> · <span id="conn-kind">--</span></p>
+                            <details class="disclosure">
+                                <summary data-i18n="ui.conn-status.detalhes">Detalhes</summary>
+                                <div class="kv mt">
+                                    <div class="kv__row"><span class="kv__key" data-i18n="ui.conn-status.leitura-mais-recente">Leitura mais recente</span><span id="fact-reading" class="kv__val">--</span></div>
+                                    <div class="kv__row"><span class="kv__key" data-i18n="ui.conn-status.banco-de-dados">Banco de dados</span><span id="fact-db" class="kv__val">--</span></div>
+                                </div>
+                                <h3 class="field__label mt" data-i18n="ui.conn-status.baterias">Baterias</h3>
+                                <div id="batteries" class="kv"></div>
+                            </details>
+                        </div>
+                        <details id="conn-form" class="disclosure conn-form" open>
+                            <summary data-i18n="ui.conn-form.trocar-de-nightscout">Trocar de Nightscout</summary>
+                            <div class="stack mt">
+                                <h2 class="card__title conn-form__title" data-i18n="ui.conn-form.conectar-ao-nightscout">Conectar ao Nightscout</h2>
+                                <label class="field" for="conn-url"><span class="field__label" data-i18n="ui.conn-form.endereco-do-nightscout">Endereço do Nightscout</span>
+                                    <input type="url" id="conn-url" class="input" placeholder="https://meu-nightscout.exemplo.com" data-i18n-attr="placeholder:ui.conn-url.placeholder"></label>
+                                <div class="field">
+                                    <label class="field__label" for="conn-credential" data-i18n="ui.conn-form.token-de-acesso-ou">Token de acesso ou API secret</label>
+                                    <input type="password" id="conn-credential" class="input" placeholder="ex.: leitura-1a2b3c4d5e6f7a8b" autocomplete="off" spellcheck="false" autocapitalize="off" autocorrect="off" data-i18n-attr="placeholder:ui.conn-credential.placeholder">
+                                    <p id="conn-credential-hint" class="hint" data-i18n="ui.conn-credential-hint">Para relatórios e Tempo real, basta um token só de leitura (papel readable, em Admin Tools → Subjects). Para registrar no Careportal, dê ao token também o papel careportal.</p>
+                                </div>
+                                <label class="check" for="conn-remember" data-i18n="ui.conn-form.lembrar-neste-navegador"><input type="checkbox" id="conn-remember" aria-describedby="conn-remember-hint" data-i18n-slot="connRemember"> Lembrar neste navegador</label>
+                                <button id="conn-submit" type="button" class="btn btn--primary btn--block" data-i18n="ui.conn-submit">Conectar</button>
+                                <p id="conn-remember-hint" class="hint" data-i18n="ui.conn-remember-hint">O endereço e o token de acesso ficam salvos (o token pode ser revogado em Admin Tools → Subjects). Um API secret vale só até fechar o navegador. Em computador compartilhado, use "Desconectar e esquecer".</p>
+                                <button id="conn-forget" type="button" class="btn btn--danger btn--block hidden" data-i18n="ui.conn-forget">Desconectar e esquecer este Nightscout</button>
+                            </div>
+                        </details>
+                        <label class="field" for="conn-units"><span class="field__label" data-i18n="ui.conn-panel.unidade-de-glicose">Unidade de glicose</span>
+                            <select id="conn-units" class="select">
+                                <option value="auto" data-i18n="ui.conn-units.automatica-a-do-nightscout">Automática (a do Nightscout)</option>
+                                <option value="mg/dL" data-i18n="ui.conn-units.mg-dl">mg/dL</option>
+                                <option value="mmol/L" data-i18n="ui.conn-units.mmol-l">mmol/L</option>
+                            </select></label>
+                        <label class="field" for="conn-lang"><span class="field__label" data-i18n="ui.conn-panel.idioma">Idioma</span>
+                            <select id="conn-lang" class="select"></select></label>
+                    </div>
+                </div>
+                <div class="menu" id="alarm-menu">
+                    <button id="alarm-toggle" type="button" class="btn btn--icon btn--sm alarm" aria-haspopup="true" aria-expanded="false" aria-controls="alarm-panel" aria-label="Alarmes no navegador" title="Alarmes no navegador" data-i18n-attr="aria-label:ui.alarm-toggle.aria-label;title:ui.alarm-toggle.title">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/><path class="alarm__slash" d="M3 3l18 18"/></svg>
+                    </button>
+                    <div id="alarm-panel" class="menu__panel hidden">
+                        <h2 class="card__title" data-i18n="ui.alarm-panel.alarmes-no-navegador">Alarmes no navegador</h2>
+                        <p class="hint" data-i18n="ui.alarm-panel.avisam-com-som-e">Avisam com som e notificação quando a glicose sai dos limites ou as leituras param. Use junto com o alarme do app do sensor, não no lugar dele.</p>
+                        <p id="alarm-locked-hint" class="hint tone-warn hidden" data-i18n="ui.alarm-panel.tela-bloqueada">Com a tela bloqueada ou o navegador em segundo plano, o celular congela a página e eles não tocam. Deixe a página aberta com a tela ligada (eles pedem para ela não apagar).</p>
+                        <label class="switch" for="monitor-on">
+                            <input type="checkbox" id="monitor-on" autocomplete="off">
+                            <span class="switch__track"></span>
+                            <span id="monitor-state" class="switch__label"><span id="monitor-state-text" data-i18n="ui.monitor-state-text">Desligados</span></span>
+                        </label>
+                        <p id="alarm-sound-hint" class="hint tone-warn hidden" data-i18n="ui.alarm-sound-hint">Toque em qualquer lugar da página para liberar o som.</p>
+                        <p id="alarm-limits" class="hint"></p>
+                        <div class="row">
+                            <label class="check" for="monitor-mute" data-i18n="ui.alarm-panel.silenciar"><input type="checkbox" id="monitor-mute" autocomplete="off" data-i18n-slot="monitorMute"> Silenciar</label>
+                            <button id="monitor-test" type="button" class="btn btn--sm" data-i18n="ui.monitor-test">Testar som</button>
+                        </div>
+                        <div id="monitor-limits" class="stack hidden">
+                            <label class="check" for="monitor-own-limits" data-i18n="ui.monitor-limits.usar-limites-proprios-neste"><input type="checkbox" id="monitor-own-limits" autocomplete="off" data-i18n-slot="monitorOwnLimits"> Usar limites próprios neste navegador</label>
+                            <div class="cols cols--2">
+                                <label class="field" for="monitor-low"><span class="field__label" data-i18n="ui.monitor-limits.baixa">Baixa (<span data-unit data-i18n-slot="span">mg/dL</span>)</span><input type="text" inputmode="decimal" autocomplete="off" id="monitor-low" class="input" value="70" disabled></label>
+                                <label class="field" for="monitor-high"><span class="field__label" data-i18n="ui.monitor-limits.alta">Alta (<span data-unit data-i18n-slot="span">mg/dL</span>)</span><input type="text" inputmode="decimal" autocomplete="off" id="monitor-high" class="input" value="180" disabled></label>
+                            </div>
+                            <p id="monitor-limits-error" class="hint tone-bad hidden" role="alert"></p>
+                        </div>
+                        <details class="disclosure">
+                            <summary data-i18n="ui.alarm-panel.quando-tocam">Quando tocam</summary>
+                            <ul class="plain-list mt">
+                                <li data-i18n="ui.alarm-panel.a-glicose-e-conferida">A glicose é conferida logo depois de cada leitura nova do sensor (a cada 1 ou 5 minutos, conforme o sensor).</li>
+                                <li data-i18n="ui.alarm-panel.fora-dos-limites-tocam">Fora dos limites, tocam na hora. Enquanto continuar, tocam de novo a cada leitura nova, com pelo menos 5 minutos entre um toque e outro. Se a glicose passar de baixa para alta, ou o contrário, tocam na hora.</li>
+                                <li data-i18n="ui.alarm-panel.sem-leitura-nova-por">Sem leitura nova por 15 minutos, ou sem conexão com o Nightscout, tocam um som diferente, que se repete a cada 5 minutos.</li>
+                                <li data-i18n="ui.alarm-panel.a-pagina-precisa-ficar">A página precisa ficar aberta, e a tela fica acesa enquanto estiverem ligados. Em outra aba, o navegador pode atrasar a conferência em até 1 minuto. Para ver o aviso fora da página, permita as notificações.</li>
+                                <li data-i18n="ui.alarm-panel.ficam-ligados-ao-recarregar">Ficam ligados ao recarregar a página. Depois de recarregar, toque na página uma vez para o navegador liberar o som.</li>
+                            </ul>
+                        </details>
+                    </div>
+                </div>
+                <button id="theme-toggle" type="button" class="btn btn--icon btn--sm" aria-label="Tema claro ou escuro" title="Tema claro ou escuro" data-i18n-attr="aria-label:ui.theme-toggle.aria-label;title:ui.theme-toggle.title">
+                    <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+                    <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <nav class="tabs screen-only" aria-label="Seções do painel" data-i18n-attr="aria-label:ui.page.aria-label">
+        <div class="tabs__inner" role="tablist">
+            <button id="nav-live" type="button" role="tab" aria-selected="true" aria-controls="page-live" class="tab" data-i18n="ui.nav-live">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12h4l3-8 6 16 3-8h4"/></svg>
+                Tempo real
+            </button>
+            <button id="nav-daily" type="button" role="tab" aria-selected="false" aria-controls="page-daily" class="tab" data-i18n="ui.nav-daily">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                Diário
+            </button>
+            <button id="nav-report" type="button" role="tab" aria-selected="false" aria-controls="page-report" class="tab" data-i18n="ui.nav-report">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+                Relatório
+            </button>
+            <button id="nav-careportal" type="button" role="tab" aria-selected="false" aria-controls="page-careportal" class="tab" data-i18n="ui.nav-careportal">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                Careportal
+            </button>
+        </div>
+    </nav>
+
+    <main class="page">
+        <!-- build novo publicado (ui/update.js) -->
+        <div id="update-banner" class="notice info update-banner hidden" role="status">
+            <p data-i18n="ui.update-banner.texto">Há uma versão nova do GlicoPage.</p>
+            <button type="button" id="update-reload" class="btn btn--primary btn--sm" data-i18n="ui.update-reload">Atualizar</button>
+        </div>
+        <div id="notice" class="notice screen-only hidden" role="alert" aria-live="assertive">
+            <span id="notice-icon" aria-hidden="true">⚠️</span>
+            <p id="notice-text"></p>
+            <button id="notice-close" type="button" class="notice__close" aria-label="Fechar aviso" data-i18n-attr="aria-label:ui.notice-close.aria-label">✕</button>
+        </div>
+
+        <!-- projeto em desenvolvimento (ui/devBanner.js): começa escondido e só aparece se ainda não foi
+             fechado nesta versão; fechar esconde até o próximo build -->
+        <div id="dev-banner" class="notice warn dev-banner screen-only hidden" role="note">
+            <span aria-hidden="true">🚧</span>
+            <p data-i18n="ui.dev-banner.texto">O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir.</p>
+            <button id="dev-banner-close" type="button" class="notice__close" aria-label="Fechar aviso" data-i18n-attr="aria-label:ui.dev-banner-close.aria-label">✕</button>
+        </div>
+
+        <section id="welcome" aria-label="Boas-vindas" class="card empty-state screen-only" data-i18n-attr="aria-label:ui.welcome.aria-label">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            <h2 class="card__title" data-i18n="ui.welcome.conecte-o-seu-nightscout">Conecte o seu Nightscout</h2>
+            <p class="muted" data-i18n="ui.welcome.conecte-o-seu-nightscout-2">Conecte o seu Nightscout para ver a glicose em tempo real, o relatório e registrar no Careportal.</p>
+            <p id="welcome-counter" class="hint hidden" data-i18n="ui.welcome-counter">O contador de carboidratos, abaixo, funciona sem conexão.</p>
+            <button type="button" id="welcome-connect" class="btn btn--primary" data-i18n="ui.welcome-connect">Conectar</button>
+        </section>
+
+        <section id="page-report" role="tabpanel" aria-labelledby="nav-report" class="stack hidden">
+            <div class="print-only report-print-head">
+                <h1 class="card__title" data-i18n="ui.page-report.relatorio-de-glicose">Relatório de glicose</h1>
+                <p id="paper-patient" class="strong hidden"></p>
+                <p id="paper-period" class="muted" data-i18n="ui.paper-period">Período</p>
+                <p id="paper-source" class="hint"></p>
+                <p id="paper-targets" class="hint"></p>
+                <p id="paper-ranges" class="hint"></p>
+                <p id="paper-treatment" class="hint"></p>
+                <p id="paper-therapy" class="hint"></p>
+            </div>
+
+            <div class="report-head screen-only row row--between">
+                <div>
+                    <h2 class="card__title" data-i18n="ui.page-report.relatorio">Relatório</h2>
+                    <div class="row">
+                        <p id="report-period" class="muted" data-i18n="ui.report-period">Conecte-se para ver o relatório.</p>
+                        <span id="report-ns-link-wrap" class="hidden"><a id="report-ns-link" class="btn btn--ghost" href="#" target="_blank" rel="noopener noreferrer" data-i18n="ui.report-ns-link">Abrir o Nightscout ↗</a></span>
+                    </div>
+                    <p id="report-therapy" class="hint hidden"></p>
+                </div>
+                <div class="row print-head">
+                    <p id="print-annex" class="hint print-annex hidden"></p>
+                    <div class="menu export-menu" id="export-menu">
+                        <button id="export-toggle" type="button" class="btn" aria-haspopup="true" aria-expanded="false" aria-controls="export-panel" disabled data-i18n="ui.export-toggle">Exportar dados</button>
+                        <div id="export-panel" class="menu__panel hidden">
+                            <h2 class="card__title" data-i18n="ui.export-panel.exportar-dados-do-periodo">Exportar dados do período</h2>
+                            <p class="hint" data-i18n="ui.export-panel.hint">Arquivos CSV para abrir numa planilha, com o período escolhido. São montados neste navegador e salvos no aparelho, sem passar por outro servidor. Contêm dados de saúde: guarde e compartilhe com cuidado.</p>
+                            <div class="stack stack--tight">
+                                <button type="button" class="btn btn--sm" data-export="readings" data-i18n="ui.export-panel.leituras">Leituras do sensor</button>
+                                <button type="button" class="btn btn--sm" data-export="treatments" data-i18n="ui.export-panel.tratamentos">Tratamentos</button>
+                                <button type="button" class="btn btn--sm" data-export="days" data-i18n="ui.export-panel.resumo-por-dia">Resumo por dia</button>
+                            </div>
+                            <p id="export-note" class="hint hidden"></p>
+                        </div>
+                    </div>
+                    <button id="print-open" type="button" class="btn btn--primary" data-i18n="ui.print-open">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>
+                        Imprimir
+                    </button>
+                </div>
+            </div>
+
+            <div id="period-bar" class="card screen-only period-card">
+                <div class="row row--between">
+                    <div class="row fill">
+                        <span class="field__label" data-i18n="ui.period-bar.periodo">Período</span>
+                        <div id="period-buttons" class="segmented" role="group" aria-label="Período do relatório" data-i18n-attr="aria-label:ui.period-buttons.aria-label">
+                            <button type="button" data-days="3" class="segmented__btn" aria-pressed="false" data-i18n="ui.period-buttons.3-dias">3 dias</button>
+                            <button type="button" data-days="7" class="segmented__btn" aria-pressed="false" data-i18n="ui.period-buttons.7-dias">7 dias</button>
+                            <button type="button" data-days="14" class="segmented__btn" aria-pressed="true" data-i18n="ui.period-buttons.14-dias">14 dias</button>
+                            <button type="button" data-days="30" class="segmented__btn" aria-pressed="false" data-i18n="ui.period-buttons.30-dias">30 dias</button>
+                            <button type="button" data-days="90" class="segmented__btn" aria-pressed="false" data-i18n="ui.period-buttons.90-dias">90 dias</button>
+                            <button type="button" id="period-custom" class="segmented__btn" aria-pressed="false" data-i18n="ui.period-custom">Outro</button>
+                        </div>
+                    </div>
+                    <button id="period-reload" type="button" class="btn btn--primary">
+                        <span data-i18n="ui.period-reload.gerar-relatorio">Gerar relatório</span>
+                    </button>
+                </div>
+                <div class="profile-row">
+                    <label for="targets-profile" class="field__label" data-i18n="ui.period-bar.perfil-de-metas">Perfil de metas</label>
+                    <select id="targets-profile" class="select select--auto" aria-describedby="targets-source">
+                        <option value="adult" data-i18n="ui.targets-profile.adulto-com-dm1-ou">Adulto com DM1 ou DM2</option>
+                        <option value="pediatric" data-i18n="ui.targets-profile.crianca-ou-adolescente">Criança ou adolescente</option>
+                        <option value="young75" data-i18n="ui.targets-profile.ate-25-anos-meta">Até 25 anos, meta de HbA1c 7,5%</option>
+                        <option value="olderHealthy" data-i18n="ui.targets-profile.idoso-saudavel">Idoso saudável</option>
+                        <option value="olderComplex" data-i18n="ui.targets-profile.idoso-com-saude-complexa">Idoso com saúde complexa ou alto risco</option>
+                        <option value="olderVeryComplex" data-i18n="ui.targets-profile.idoso-com-saude-muito">Idoso com saúde muito complexa</option>
+                        <option value="pregnancyT1" data-i18n="ui.targets-profile.gestacao-com-dm1">Gestação com DM1</option>
+                        <option value="pregnancyOther" data-i18n="ui.targets-profile.gestacao-com-dm2-ou">Gestação com DM2 ou diabetes gestacional</option>
+                    </select>
+                    <p id="targets-source" class="profile-source"></p>
+                </div>
+                <div id="period-dates" class="date-range hidden">
+                    <label class="field" for="period-start"><span class="field__label" data-i18n="ui.period-dates.de">De</span><input type="date" id="period-start" class="input"></label>
+                    <label class="field" for="period-end"><span class="field__label" data-i18n="ui.period-dates.ate">Até</span><input type="date" id="period-end" class="input"></label>
+                </div>
+            </div>
+
+            <!-- Índice das seções, fixo abaixo das abas (reportNav.js) -->
+            <nav id="report-nav" class="report-nav screen-only" aria-label="Seções do relatório" data-i18n-attr="aria-label:ui.report-nav.aria-label"></nav>
+
+            <div id="report-loading" class="card loading-card hidden" role="status">
+                <span class="spinner" aria-hidden="true"></span>
+                <div class="loading-card__text">
+                    <h3 id="report-loading-title" class="card__title" data-i18n="ui.report-loading-title">Carregando o relatório</h3>
+                    <p id="report-loading-text" class="muted" data-i18n="ui.report-loading-text">Baixando os dados do Nightscout…</p>
+                    <progress id="report-loading-progress" class="progress" max="100" value="0" aria-label="Progresso do carregamento do relatório" data-i18n-attr="aria-label:ui.report-loading-progress.aria-label"></progress>
+                </div>
+            </div>
+
+            <div data-print-section="summary" data-print-label="Cartões de resumo (média, GMI, CV e tempo no alvo)" class="cols cols--4" data-i18n-attr="data-print-label:ui.printSection.summary">
+                <div class="card">
+                    <div class="metric__head"><span class="eyebrow" data-i18n="ui.page-report.media-glicemica">Média glicêmica</span><span id="avg-badge" class="badge hidden"></span></div>
+                    <div class="metric__value"><span id="avg-value" class="metric__number">--</span><span class="metric__unit" data-unit>mg/dL</span></div>
+                </div>
+                <div class="card">
+                    <div class="metric__head"><span class="eyebrow" data-i18n="ui.page-report.gmi-hba1c-estimada">GMI (HbA1c estimada)</span><span id="gmi-badge" class="badge hidden"></span></div>
+                    <div class="metric__value"><span id="gmi-value" class="metric__number tone-accent">--</span><span class="metric__unit">%</span></div>
+                    <p class="metric__note"><span id="gmi-note"></span></p>
+                    <p class="hint" title="GMI (%) = 3,31 + 0,02392 × glicose média em mg/dL" data-i18n="ui.page-report.formula-de-bergenstal-et" data-i18n-attr="title:ui.page-report.title">Fórmula de Bergenstal et al., Diabetes Care 2018.</p>
+                </div>
+                <div class="card">
+                    <div class="metric__head"><span class="eyebrow" data-i18n="ui.page-report.variabilidade-cv">Variabilidade (CV)</span><span id="cv-badge" class="badge hidden"></span></div>
+                    <div class="metric__value"><span id="cv-value" class="metric__number">--</span><span class="metric__unit">%</span></div>
+                    <p class="metric__note"><span id="cv-goal"></span></p>
+                </div>
+                <div class="card">
+                    <div class="metric__head"><span class="eyebrow" data-i18n="ui.page-report.tempo-no-alvo">Tempo no alvo</span><span id="tir-badge" class="badge hidden"></span></div>
+                    <div class="metric__value"><span id="tir-value" class="metric__number tone-ok">--</span><span class="metric__unit">%</span></div>
+                    <p class="metric__note"><span id="tir-goal"></span></p>
+                </div>
+            </div>
+
+            <div data-print-row class="cols cols--3">
+                <div data-print-section="tir" data-print-label="Tempo nas faixas (gráfico de rosca)" class="card" data-i18n-attr="data-print-label:ui.printSection.tir">
+                    <h3 class="card__title" data-i18n="ui.page-report.tempo-nas-faixas">Tempo nas faixas</h3>
+                    <p class="card__subtitle" data-i18n="ui.page-report.parte-do-dia-em">Parte do dia em cada faixa de glicose</p>
+                    <div class="chart chart--donut"><canvas id="ranges-donut" role="img" aria-label="Tempo em cada faixa glicêmica" width="170" height="170" data-i18n-attr="aria-label:ui.ranges-donut.aria-label"></canvas></div>
+                    <div class="range-list">
+                        <div class="range-list__row"><span class="legend__item"><span class="swatch r-veryHigh"></span><span data-range-label="veryHigh">Muito alto (&gt;250)</span></span><span id="share-very-high" class="range-list__val">--</span></div>
+                        <div class="range-list__row"><span class="legend__item"><span class="swatch r-high"></span><span data-range-label="high">Alto (181-250)</span></span><span id="share-high" class="range-list__val">--</span></div>
+                        <div class="range-list__row"><span class="legend__item"><span class="swatch r-target"></span><span data-range-label="target">No alvo (70-180)</span></span><span id="share-target" class="range-list__val tone-ok">--</span></div>
+                        <div id="share-tight-row" class="range-list__row range-list__row--sub hidden"><span class="legend__item"><span class="swatch swatch--inner r-target"></span><span data-range-label="tight">Alvo estrito (70-140)</span></span><span id="share-tight" class="range-list__val">--</span></div>
+                        <div class="range-list__row"><span class="legend__item"><span class="swatch r-low"></span><span data-range-label="low">Baixo (54-69)</span></span><span id="share-low" class="range-list__val">--</span></div>
+                        <div class="range-list__row"><span class="legend__item"><span class="swatch r-veryLow"></span><span data-range-label="veryLow">Muito baixo (&lt;54)</span></span><span id="share-very-low" class="range-list__val">--</span></div>
+                    </div>
+                    <p class="hint mt"><span id="ranges-note"></span></p>
+                </div>
+                <div data-print-section="agp" data-print-label="Perfil de 24 horas (AGP)" class="card span-2" data-i18n-attr="data-print-label:ui.printSection.agp">
+                    <h3 class="card__title" data-i18n="ui.page-report.perfil-de-24-horas">Perfil de 24 horas (AGP)</h3>
+                    <p class="card__subtitle" data-i18n="ui.page-report.todos-os-dias-do">Todos os dias do período sobrepostos, hora a hora</p>
+                    <div class="chart chart--agp"><canvas id="agp-chart" role="img" aria-label="Perfil glicêmico de 24 horas com mediana e percentis" data-i18n-attr="aria-label:ui.agp-chart.aria-label"></canvas></div>
+                    <div class="card__foot">
+                        <div class="legend">
+                            <span class="legend__item" data-i18n="ui.page-report.mediana-o-valor-mais"><span class="swatch swatch--line r-accent" data-i18n-slot="swatch"></span>Mediana: o valor mais típico de cada hora</span>
+                            <span class="legend__item" data-i18n="ui.page-report.faixa-escura-metade-das"><span class="swatch swatch--band r-accent" data-i18n-slot="swatch"></span>Faixa escura: metade das leituras (percentis 25 a 75)</span>
+                            <span class="legend__item" data-i18n="ui.page-report.faixa-clara-90-das"><span class="swatch swatch--band swatch--faint r-accent" data-i18n-slot="swatch"></span>Faixa clara: 90% das leituras (percentis 5 a 95)</span>
+                        </div>
+                        <p class="hint mt" data-i18n="ui.page-report.a-cor-de-cada">A cor de cada ponto segue a faixa da mediana. O retângulo verde contornado é a faixa-alvo (<span data-range="target" data-i18n-slot="span">70-180 mg/dL</span>).</p>
+                    </div>
+                </div>
+            </div>
+
+            <div data-print-row class="cols cols--3">
+                <div data-print-section="details" data-print-label="Resumo dos dados" class="card" data-i18n-attr="data-print-label:ui.printSection.details">
+                    <h3 class="card__title" data-i18n="ui.page-report.resumo-dos-dados">Resumo dos dados</h3>
+                    <p class="card__subtitle" data-i18n="ui.page-report.o-que-o-nightscout">O que o Nightscout entregou no período</p>
+                    <div class="kv mt">
+                        <div class="kv__row"><span class="kv__key" data-i18n="ui.page-report.leituras">Leituras</span><span id="sum-readings" class="kv__val">--</span></div>
+                        <div class="kv__row"><span class="kv__key" data-i18n="ui.page-report.uso-do-sensor">Uso do sensor</span><span id="sum-coverage" class="kv__val">--</span></div>
+                        <div class="kv__row"><span class="kv__key" title="Glycemia Risk Index (Klonoff et al., 2023): resume num número de 0 a 100 o tempo em glicose baixa e alta (as baixas pesam mais). Quanto menor, melhor. Níveis: muito baixo (0–20, zona A), baixo (20–40, B), moderado (40–60, C), alto (60–80, D), muito alto (80–100, E)." data-i18n="ui.page-report.indice-de-risco-gri" data-i18n-attr="title:ui.page-report.title-2">Índice de risco (GRI)</span><span id="sum-gri" class="kv__val">--</span></div>
+                        <div class="kv__row"><span class="kv__key" data-i18n="ui.page-report.dias-no-relatorio">Dias no relatório</span><span id="sum-days" class="kv__val">--</span></div>
+                        <div class="kv__row"><span class="kv__key" data-i18n="ui.page-report.desvio-padrao">Desvio padrão</span><span id="sum-sd" class="kv__val">-- <span class="metric__unit" data-unit>mg/dL</span></span></div>
+                        <div class="kv__row"><span class="kv__key" data-i18n="ui.page-report.maxima">Máxima</span><span id="sum-max" class="kv__val">-- <span class="metric__unit" data-unit>mg/dL</span></span></div>
+                        <div class="kv__row"><span class="kv__key" data-i18n="ui.page-report.minima">Mínima</span><span id="sum-min" class="kv__val">-- <span class="metric__unit" data-unit>mg/dL</span></span></div>
+                    </div>
+                </div>
+                <div data-print-section="insights" data-print-label="Análise do período" class="card span-2" data-i18n-attr="data-print-label:ui.printSection.insights">
+                    <h3 class="card__title" data-i18n="ui.page-report.analise-do-periodo">Análise do período</h3>
+                    <p class="card__subtitle" data-i18n="ui.page-report.comparacao-com-as-metas">Comparação com as metas do perfil escolhido, na ordem de prioridade do consenso internacional.</p>
+                    <div class="insights">
+                        <div class="insights__col">
+                            <h4 class="eyebrow tone-ok" data-i18n="ui.page-report.dentro-da-meta">Dentro da meta</h4>
+                            <ul id="findings-good" class="insights__list"><li data-i18n="ui.findings-good.gerando-a-analise">Gerando a análise...</li></ul>
+                        </div>
+                        <div class="insights__col">
+                            <h4 class="eyebrow tone-warn" data-i18n="ui.page-report.pontos-de-atencao">Pontos de atenção</h4>
+                            <ul id="findings-attention" class="insights__list"><li data-i18n="ui.findings-attention.gerando-a-analise">Gerando a análise...</li></ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div data-print-section="patterns" data-print-label="Padrões do período" id="patterns" class="card" data-i18n-attr="data-print-label:ui.printSection.patterns">
+                <h3 class="card__title" data-i18n="ui.patterns.padroes">Padrões</h3>
+                <p class="card__subtitle" data-i18n="ui.patterns.o-mesmo-tipo-de">O mesmo tipo de evento no mesmo pedaço do dia, em vários dias. Clique num dia para abri-lo no Diário.</p>
+                <div id="patterns-list" class="patterns mt"></div>
+                <p id="patterns-more" class="hint mt"></p>
+                <p id="patterns-hint" class="hint mt"></p>
+            </div>
+
+            <div data-print-section="dataCheck" data-print-label="Registros do período" id="data-check" class="card" data-i18n-attr="data-print-label:ui.printSection.dataCheck">
+                <h3 class="card__title" data-i18n="ui.data-check.registros-do-periodo">Registros do período</h3>
+                <p class="card__subtitle" data-i18n="ui.data-check.alem-das-leituras-do">Além das leituras do sensor, vários cartões dependem do que é registrado no Nightscout. Aqui, o que existe no período e se parece suficiente.</p>
+                <div id="data-check-body" class="mt"></div>
+                <p class="hint mt" data-i18n="ui.data-check.de-rotina-em-pelo">Suficiente: de rotina, em pelo menos 70% dos dias (glicemia de dedo: 5 ou mais; locais: 10 doses ou mais e metade das doses). Incompleto: aparece em poucos dias ou não bate com outro registro (bolus sem carboidratos nos mesmos dias, refeições sem bolus). Registre no xDrip, no AAPS ou no Careportal do GlicoPage.</p>
+            </div>
+
+            <div data-print-section="compare" data-print-label="Comparação com outro período" id="compare" class="card" data-i18n-attr="data-print-label:ui.printSection.compare">
+                <div class="compare-head">
+                    <div>
+                        <h3 class="card__title" data-i18n="ui.compare.comparacao-com-outro-periodo">Comparação com outro período</h3>
+                        <p id="compare-subtitle" class="card__subtitle"></p>
+                        <p id="compare-needs" class="needs-line"></p>
+                    </div>
+                    <div class="compare-controls screen-only">
+                        <label class="field" for="compare-mode"><span class="field__label" data-i18n="ui.compare.comparar-com">Comparar com</span>
+                            <select id="compare-mode" class="select select--auto">
+                                <option value="previous" data-i18n="ui.compare-mode.periodo-anterior">Período anterior</option>
+                                <option value="custom" data-i18n="ui.compare-mode.datas-escolhidas">Datas escolhidas</option>
+                            </select></label>
+                        <div id="compare-dates" class="date-range hidden">
+                            <label class="field" for="compare-start"><span class="field__label" data-i18n="ui.period-dates.de">De</span><input type="date" id="compare-start" class="input"></label>
+                            <label class="field" for="compare-end"><span class="field__label" data-i18n="ui.period-dates.ate">Até</span><input type="date" id="compare-end" class="input"></label>
+                            <button type="button" id="compare-go" class="btn btn--sm" data-i18n="ui.compare-go">Comparar</button>
+                        </div>
+                    </div>
+                </div>
+                <p id="compare-status" class="hint mt" role="status"></p>
+                <div id="compare-body" class="mt"></div>
+                <p class="hint mt" data-i18n="ui.compare.verde-melhorou-vermelho-piorou">Verde: melhorou; vermelho: piorou; cinza: igual ou só informativo (média, GMI, uso do sensor, insulina e carboidratos não têm um lado melhor). Os dois períodos usam as mesmas faixas do perfil de metas.</p>
+            </div>
+
+            <!-- Padrões por horário -->
+            <div data-print-section="hourlyTir" data-print-label="Tempo nas faixas por hora do dia" class="card" data-i18n-attr="data-print-label:ui.printSection.hourlyTir">
+                <h3 class="card__title" data-i18n="ui.page-report.tempo-nas-faixas-por">Tempo nas faixas por hora do dia</h3>
+                <p class="card__subtitle" data-i18n="ui.page-report.todas-as-leituras-do">Todas as leituras do período agrupadas por hora: mostra horários em que baixas ou altas se repetem.</p>
+                <div class="chart"><canvas id="hours-chart" role="img" aria-label="Tempo em cada faixa glicêmica por hora do dia" data-i18n-attr="aria-label:ui.hours-chart.aria-label"></canvas></div>
+                <div class="card__foot legend">
+                    <span class="legend__item"><span class="swatch r-veryHigh"></span><span data-range-label="veryHigh">Muito alto (&gt;250)</span></span>
+                    <span class="legend__item"><span class="swatch r-high"></span><span data-range-label="high">Alto (181-250)</span></span>
+                    <span class="legend__item"><span class="swatch r-target"></span><span data-range-label="target">No alvo (70-180)</span></span>
+                    <span class="legend__item"><span class="swatch r-low"></span><span data-range-label="low">Baixo (54-69)</span></span>
+                    <span class="legend__item"><span class="swatch r-veryLow"></span><span data-range-label="veryLow">Muito baixo (&lt;54)</span></span>
+                </div>
+            </div>
+
+            <div data-print-section="heatmap" data-print-label="Mapa de calor (dia da semana × hora)" class="card" data-i18n-attr="data-print-label:ui.printSection.heatmap">
+                <h3 class="card__title" data-i18n="ui.page-report.mapa-de-calor-dia">Mapa de calor: dia da semana × hora</h3>
+                <p class="card__subtitle" data-i18n="ui.page-report.media-da-glicose-em">Média da glicose em cada hora de cada dia da semana, no período. A cor segue a faixa da média.</p>
+                <div class="heatmap-wrap">
+                    <div class="heatmap">
+                        <div class="heatmap__row" aria-hidden="true">
+                            <span></span>
+                            <span class="heatmap__hour">00</span><span class="heatmap__hour">01</span><span class="heatmap__hour">02</span><span class="heatmap__hour">03</span>
+                            <span class="heatmap__hour">04</span><span class="heatmap__hour">05</span><span class="heatmap__hour">06</span><span class="heatmap__hour">07</span>
+                            <span class="heatmap__hour">08</span><span class="heatmap__hour">09</span><span class="heatmap__hour">10</span><span class="heatmap__hour">11</span>
+                            <span class="heatmap__hour">12</span><span class="heatmap__hour">13</span><span class="heatmap__hour">14</span><span class="heatmap__hour">15</span>
+                            <span class="heatmap__hour">16</span><span class="heatmap__hour">17</span><span class="heatmap__hour">18</span><span class="heatmap__hour">19</span>
+                            <span class="heatmap__hour">20</span><span class="heatmap__hour">21</span><span class="heatmap__hour">22</span><span class="heatmap__hour">23</span>
+                        </div>
+                        <div id="heatmap" class="heatmap__body">
+                            <p class="hint" data-i18n="ui.heatmap.gere-o-relatorio-para">Gere o relatório para ver o mapa de calor.</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card__foot legend">
+                    <span class="legend__item"><span class="swatch r-veryLow"></span><span data-range="veryLow">&lt;54 mg/dL</span></span>
+                    <span class="legend__item"><span class="swatch r-low"></span><span data-range="low">54-69 mg/dL</span></span>
+                    <span class="legend__item"><span class="swatch r-target"></span><span data-range="target">70-180 mg/dL</span></span>
+                    <span class="legend__item"><span class="swatch r-high"></span><span data-range="high">181-250 mg/dL</span></span>
+                    <span class="legend__item"><span class="swatch r-veryHigh"></span><span data-range="veryHigh">&gt;250 mg/dL</span></span>
+                </div>
+            </div>
+
+            <div data-print-section="hourly" data-print-label="Estatísticas por hora" id="hourly" class="card" data-i18n-attr="data-print-label:ui.printSection.hourly">
+                <h3 class="card__title" data-i18n="ui.hourly.estatisticas-por-hora">Estatísticas por hora</h3>
+                <p class="card__subtitle" data-i18n="ui.hourly.cada-candle-e-uma">Cada candle é uma hora do dia: haste do mínimo ao máximo, corpo do quartil 25 ao 75, traço na mediana e ponto na média.</p>
+                <div class="custom-chart tall mt"><canvas id="hourly-chart" role="img" aria-label="Estatísticas da glicose por hora do dia" data-i18n-attr="aria-label:ui.hourly-chart.aria-label"></canvas></div>
+                <details class="table-toggle mt"><summary data-i18n="ui.hourly.ver-a-tabela-24">Ver a tabela (24 horas)</summary><div id="hourly-rows" class="mt"></div></details>
+            </div>
+
+            <!-- Ao longo do período -->
+            <div data-print-section="daily" data-print-label="Tempo no alvo por dia" class="card" data-i18n-attr="data-print-label:ui.printSection.daily">
+                <h3 class="card__title" data-i18n="ui.page-report.tempo-nas-faixas-dia">Tempo nas faixas, dia a dia</h3>
+                <p class="card__subtitle" data-i18n="ui.page-report.uma-barra-por-dia">Uma barra por dia, somando 24 h. Clique numa barra para abrir o dia no Diário.</p>
+                <div class="chart chart--day"><canvas id="days-chart" role="img" aria-label="Tempo em cada faixa glicêmica por dia" data-i18n-attr="aria-label:ui.days-chart.aria-label"></canvas></div>
+                <div class="card__foot">
+                    <div class="legend">
+                        <span class="legend__item"><span class="swatch r-veryHigh"></span><span data-range-label="veryHigh">Muito alto (&gt;250)</span></span>
+                        <span class="legend__item"><span class="swatch r-high"></span><span data-range-label="high">Alto (181-250)</span></span>
+                        <span class="legend__item"><span class="swatch r-target"></span><span data-range-label="target">No alvo (70-180)</span></span>
+                        <span class="legend__item"><span class="swatch r-low"></span><span data-range-label="low">Baixo (54-69)</span></span>
+                        <span class="legend__item"><span class="swatch r-veryLow"></span><span data-range-label="veryLow">Muito baixo (&lt;54)</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div data-print-section="profiles" data-print-label="Perfis diários (um quadro por dia, como no AGP)" class="card" data-i18n-attr="data-print-label:ui.printSection.profiles">
+                <h3 class="card__title" data-i18n="ui.page-report.perfis-diarios">Perfis diários</h3>
+                <p id="report-grid-subtitle" class="card__subtitle" data-i18n="ui.report-grid-subtitle">Um quadro por dia, <span class="week-span" data-i18n-slot="span">de segunda a domingo</span>. Clique num dia para abri-lo no Diário.</p>
+                <div id="report-grid" class="daily-grid daily-grid--report mt"></div>
+            </div>
+
+            <div class="card screen-only">
+                <h3 class="card__title" data-i18n="ui.page-report.estatisticas-de-cada-dia">Estatísticas de cada dia</h3>
+                <p class="card__subtitle" data-i18n="ui.page-report.um-dia-por-linha">Um dia por linha, no fuso do paciente. Clique na data para abrir o dia no Diário.</p>
+                <details class="table-toggle mt"><summary data-i18n="ui.page-report.ver-a-tabela-um">Ver a tabela (um dia por linha)</summary>
+                <div class="custom-table-wrap mt">
+                    <table class="custom-table">
+                        <thead><tr><th data-i18n="ui.page-report.data">Data</th><th class="num" data-i18n="ui.page-report.media">Média (<span data-unit data-i18n-slot="span">mg/dL</span>)</th><th class="num" data-i18n="ui.page-report.cv">CV</th><th class="num" data-i18n="ui.page-report.leituras-2">Leituras</th><th class="num" data-i18n="ui.page-report.no-alvo">No alvo</th><th class="num" data-i18n="ui.page-report.acima">Acima</th><th class="num" data-i18n="ui.page-report.abaixo">Abaixo</th></tr></thead>
+                        <tbody id="days-rows"><tr><td colspan="7" class="empty-cell" data-i18n="ui.days-rows.gere-o-relatorio-para">Gere o relatório para ver os dias.</td></tr></tbody>
+                    </table>
+                </div>
+                </details>
+            </div>
+
+            <div data-print-section="weekly" data-print-label="Distribuição semanal" id="weekly" class="card hidden" data-i18n-attr="data-print-label:ui.printSection.weekly">
+                <h3 class="card__title" data-i18n="ui.weekly.distribuicao-semanal">Distribuição semanal</h3>
+                <p class="card__subtitle" data-i18n="ui.weekly.semanas-do-calendario-segunda">Semanas do calendário (<span class="week-span" data-i18n-slot="span">de segunda a domingo</span>) no fuso do paciente. Semanas incompletas nas pontas do período aparecem como "parcial".</p>
+                <div id="weekly-rows" class="mt"></div>
+            </div>
+
+            <div data-print-section="insulin" data-print-label="Insulina e carboidratos" id="insulin" class="card" data-i18n-attr="data-print-label:ui.printSection.insulin">
+                <h3 class="card__title" data-i18n="ui.insulin.insulina-e-carboidratos">Insulina e carboidratos</h3>
+                <p class="card__subtitle" data-i18n="ui.insulin.dose-diaria-registrada-no">Dose diária registrada no Nightscout (basal entregue + bolus) e carboidratos lançados, no período e dia a dia.</p>
+                <p id="insulin-needs" class="needs-line"></p>
+                <div id="insulin-empty" class="mt"></div>
+                <div id="insulin-body" class="hidden">
+                    <div id="insulin-summary" class="mt"></div>
+                    <div class="custom-section-title" data-i18n="ui.insulin-body.por-dia">Por dia</div>
+                    <div class="custom-chart"><canvas id="insulin-chart" role="img" aria-label="Insulina e carboidratos por dia" data-i18n-attr="aria-label:ui.insulin-chart.aria-label"></canvas></div>
+                    <details class="table-toggle mt"><summary data-i18n="ui.insulin-body.ver-a-tabela-por">Ver a tabela por dia</summary><div id="insulin-days" class="mt"></div></details>
+                    <p id="insulin-note" class="hint mt"></p>
+                </div>
+            </div>
+
+            <div data-print-section="profileSettings" data-print-label="Configurações do perfil" id="profile-settings" class="card" data-i18n-attr="data-print-label:ui.printSection.profileSettings">
+                <h3 class="card__title" data-i18n="ui.profile-settings.configuracoes-do-perfil">Configurações do perfil</h3>
+                <p class="card__subtitle" data-i18n="ui.profile-settings.o-que-estava-no">O que estava no perfil do Nightscout em cada parte do período: basal, sensibilidade, relação de carboidratos, alvo e duração da insulina.</p>
+                <div id="profile-settings-body" class="mt"></div>
+            </div>
+            <div data-print-section="loopUsage" data-print-label="Uso do loop" id="loop-usage" class="card hidden" data-i18n-attr="data-print-label:ui.printSection.loopUsage">
+                <h3 class="card__title" data-i18n="ui.loop-usage.uso-do-loop">Uso do loop</h3>
+                <p class="card__subtitle" data-i18n="ui.loop-usage.quanto-do-periodo-o">Quanto do período o loop ficou ativo, as paradas e o que ele registrou no Nightscout.</p>
+                <p id="loop-usage-name" class="needs-line"></p>
+                <div id="loop-usage-body" class="mt"></div>
+            </div>
+
+            <!-- Ajuste de doses: refeições, madrugada, correções e rodízio (adjustCards.js). Só descrevem. -->
+            <div data-print-section="meals" data-print-label="Resposta às refeições" id="meals" class="card" data-i18n-attr="data-print-label:ui.printSection.meals">
+                <h3 class="card__title" data-i18n="ui.meals.resposta-as-refeicoes">Resposta às refeições</h3>
+                <p class="card__subtitle" data-i18n="ui.meals.glicose-antes-pico-e">Glicose antes, o pico e 2 h depois de cada refeição registrada (10 g de carboidratos ou mais), pela hora do dia.</p>
+                <p id="meals-needs" class="needs-line"></p>
+                <div id="meals-body" class="mt"></div>
+                <div id="meals-chart-wrap" class="custom-chart mt"><canvas id="meals-chart" role="img" aria-label="Quanto a glicose subiu depois das refeições, em média, por hora do dia" data-i18n-attr="aria-label:ui.meals-chart.aria-label"></canvas></div>
+                <p class="hint mt" data-i18n="ui.meals.subida-pico-menos-a">Subida: o pico nas 3 h seguintes menos a glicose de antes (mediana). Registros a até 30 min um do outro contam como uma refeição; o bolus é o de 30 min antes a 30 min depois. Uma refeição seguinte corta a janela. Descreve o que aconteceu: não sugere doses.</p>
+            </div>
+
+            <div data-print-section="overnight" data-print-label="Madrugada e basal" id="overnight" class="card" data-i18n-attr="data-print-label:ui.printSection.overnight">
+                <h3 class="card__title" data-i18n="ui.overnight.madrugada-e-basal">Madrugada e basal</h3>
+                <p class="card__subtitle" data-i18n="ui.overnight.so-as-noites-sem">Só as noites sem comida nem bolus desde 21:00, de 00:00 a 06:00: o que muda na glicose vem da basal e do fígado.</p>
+                <p id="overnight-needs" class="needs-line"></p>
+                <div id="overnight-body" class="mt"></div>
+                <div id="overnight-chart-wrap" class="custom-chart mt"><canvas id="overnight-chart" role="img" aria-label="Glicose típica da madrugada nas noites sem comida nem bolus" data-i18n-attr="aria-label:ui.overnight-chart.aria-label"></canvas></div>
+                <p class="hint mt" data-i18n="ui.overnight.linha-a-mediana-das">Linha: a mediana das noites; faixa: metade das noites (quartis 25 a 75). Subida ou queda de <span data-bg="30" data-i18n-slot="d30">30</span> <span data-unit data-i18n-slot="u1">mg/dL</span> ou mais entre 00:00 e 06:00 conta como "subiu" ou "caiu". Com loop, as basais temporárias também mexem na glicose. Leve à equipe de saúde: não sugere doses.</p>
+            </div>
+
+            <div data-print-section="corrections" data-print-label="Correções e sensibilidade" id="corrections" class="card" data-i18n-attr="data-print-label:ui.printSection.corrections">
+                <h3 class="card__title" data-i18n="ui.corrections.correcoes-e-sensibilidade">Correções e sensibilidade</h3>
+                <p class="card__subtitle" data-i18n="ui.corrections.quanto-a-glicose-caiu">Quanto a glicose caiu em 3 h por unidade de insulina, contando só a parte da dose que já agiu nesse tempo, nos bolus de correção sem comida por perto, comparado com a sensibilidade do perfil.</p>
+                <p id="corrections-needs" class="needs-line"></p>
+                <div id="corrections-body" class="mt"></div>
+                <p class="hint mt" data-i18n="ui.corrections.so-entram-bolus-com">Só entram bolus com a glicose em <span data-bg="150" data-i18n-slot="bg150">150</span> <span data-unit data-i18n-slot="u1">mg/dL</span> ou mais, sem carboidratos de 1 h antes a 4 h depois, sem outro bolus 3 h antes ou depois e sem a glicose subir <span data-bg="20" data-i18n-slot="d20">20</span> <span data-unit data-i18n-slot="u2">mg/dL</span> ou mais nas 2 h seguintes (sinal de refeição sem registro). Em 3 h a insulina ainda não terminou de agir: a queda é dividida pela parte da dose que já agiu, pela curva da insulina ativa. Exercício, estresse e o loop também mexem na glicose: são poucos casos, use como sinal para conversar com a equipe, não como regra.</p>
+            </div>
+
+            <div data-print-section="siteRotation" data-print-label="Rodízio dos locais de aplicação" id="site-rotation" class="card" data-i18n-attr="data-print-label:ui.printSection.siteRotation">
+                <h3 class="card__title" data-i18n="ui.site-rotation.rodizio-dos-locais-de">Rodízio dos locais de aplicação</h3>
+                <p class="card__subtitle" data-i18n="ui.site-rotation.quantas-doses-em-cada">Quantas doses em cada região no período e a glicose média de 1 a 4 h depois delas.</p>
+                <p id="site-rotation-needs" class="needs-line"></p>
+                <div id="site-rotation-body" class="site-rotation mt"></div>
+                <p class="hint mt" data-i18n="ui.site-rotation.comida-e-outras-doses">Comida e outras doses também mexem na glicose depois da aplicação: uma região com glicose bem mais alta que as outras, em muitas doses, é um sinal para mostrar à equipe (lipo-hipertrofia piora a absorção).</p>
+            </div>
+
+            <div data-print-section="events" data-print-label="Eventos e madrugada × dia" id="events" class="card" data-i18n-attr="data-print-label:ui.printSection.events">
+                <h3 class="card__title" data-i18n="ui.events.eventos-e-madrugada-dia">Eventos e madrugada × dia</h3>
+                <p class="card__subtitle" data-i18n="ui.events.definicoes-do-consenso-internacional">Definições do consenso internacional de métricas de CGM (Battelino et al., Lancet Diabetes Endocrinol 2023).</p>
+                <div class="events-grid mt">
+                    <div>
+                        <div class="custom-section-title" data-i18n="ui.events.eventos-no-periodo">Eventos no período</div>
+                        <div class="custom-table-wrap"><table class="custom-table events-table"><thead><tr><th data-i18n="ui.events.evento">Evento</th><th data-i18n="ui.events.criterio">Critério</th><th class="num" data-i18n="ui.events.qtd">Qtd.</th><th class="num" data-i18n="ui.events.por-semana">Por semana</th><th class="num" data-i18n="ui.events.duracao-media">Duração média</th></tr></thead><tbody id="events-rows"></tbody></table></div>
+                    </div>
+                    <div>
+                        <div class="custom-section-title" data-i18n="ui.events.madrugada-00-00-05">Madrugada (00:00–05:59) × dia (06:00–23:59)</div>
+                        <div class="custom-table-wrap"><table class="custom-table daynight-table"><thead><tr><th data-i18n="ui.events.periodo">Período</th><th class="num" data-i18n="ui.events.leituras">Leituras</th><th class="num" data-i18n="ui.events.abaixo">Abaixo</th><th class="num" data-i18n="ui.events.no-alvo">No alvo</th><th class="num" data-i18n="ui.events.acima">Acima</th><th class="num" data-i18n="ui.events.media">Média</th></tr></thead><tbody id="day-night-rows"></tbody></table></div>
+                    </div>
+                </div>
+                <div class="custom-section-title" data-i18n="ui.events.hipoglicemias-horario-de-inicio">Hipoglicemias: horário de início</div>
+                <div class="custom-chart"><canvas id="hypo-hours-chart" role="img" aria-label="Horário de início das hipoglicemias" data-i18n-attr="aria-label:ui.hypo-hours-chart.aria-label"></canvas></div>
+                <div class="custom-section-title" data-i18n="ui.events.ultimas-hipoglicemias">Últimas hipoglicemias</div>
+                <div id="hypo-episodes"></div>
+                <p class="hint mt" data-i18n="ui.events.hipoglicemia-grave-nivel-3">Hipoglicemia grave (nível 3) é um diagnóstico clínico, porque exige ajuda de outra pessoa, e o sensor não consegue identificá-la. Leituras entre <span data-bg="60" data-i18n-slot="bg60">60</span> e <span data-bg="70" data-i18n-slot="bg70">70</span> <span data-unit data-i18n-slot="u1">mg/dL</span> também acontecem em pessoas sem diabetes.</p>
+            </div>
+
+            <div data-print-section="sensor" data-print-label="Qualidade do sensor" id="sensor" class="card" data-i18n-attr="data-print-label:ui.printSection.sensor">
+                <h3 class="card__title" data-i18n="ui.sensor.qualidade-do-sensor">Qualidade do sensor</h3>
+                <p class="card__subtitle" data-i18n="ui.sensor.ajuda-a-separar-hipoglicemias">Ajuda a separar hipoglicemias reais de leituras falsas do sensor. Não substitui a confirmação com glicosímetro.</p>
+                <p id="sensor-needs" class="needs-line"></p>
+                <div class="custom-section-title" data-i18n="ui.sensor.possiveis-quedas-por-compressao">Possíveis quedas por compressão (noite, 22:00–07:59)</div>
+                <div id="compression-summary"></div>
+                <div id="compression-episodes" class="mt"></div>
+                <p class="hint mt" data-i18n="ui.sensor.criterio-queda-mais-rapida">Critério: queda mais rápida que <span data-bg="2.5" data-bg-digits="1" data-i18n-slot="rate">2,5</span> <span data-unit data-i18n-slot="u1">mg/dL</span> por minuto (limite fisiológico usado por Baysal et al., J Diabetes Sci Technol 2014) que forma um degrau a partir de glicose estável: em até 10 min fica ≥ 25% e ≥ <span data-bg="30" data-i18n-slot="d30">30</span> <span data-unit data-i18n-slot="u2">mg/dL</span> abaixo do nível anterior (a mediana dos 15 min antes, sem picos isolados) (ou, com a glicose já baixa, cai numa leitura até o piso do sensor), dura ≥ 15 min e, em até 2 h, volta a ≥ 90% do valor anterior ou volta num degrau. Esses detalhes são simplificações deste app, não validadas clinicamente. Os dados não são removidos nem os alarmes silenciados.</p>
+                <div class="custom-section-title" data-i18n="ui.sensor.por-dia-de-uso">Por dia de uso do sensor</div>
+                <div id="wear-days"></div>
+                <div class="custom-section-title" data-i18n="ui.sensor.glicosimetro-sensor">Glicosímetro × sensor</div>
+                <div id="meter-summary"></div>
+                <p class="hint mt" data-i18n="ui.sensor.cada-medicao-de-ponta">Cada medição de ponta de dedo (Careportal "BG Check" ou enviada pelo uploader) é comparada com a leitura do sensor mais próxima, em até ±10 min. O sensor mede o líquido intersticial e tem atraso de 5 a 15 min: diferenças são esperadas, principalmente com a glicose mudando rápido. MARD: diferença relativa média. %15/15: sensor dentro de ±<span data-bg="15" data-i18n-slot="d15">15</span> <span data-unit data-i18n-slot="u1">mg/dL</span> (glicosímetro &lt; <span data-bg="100" data-i18n-slot="bg100">100</span>) ou ±15% (≥ <span data-bg="100" data-i18n-slot="bg100b">100</span>).</p>
+            </div>
+
+            <div data-print-section="notes" data-print-label="Conduta e anotações (espaço para o médico)" data-print-only id="paper-notes" class="card print-only" data-i18n-attr="data-print-label:ui.printSection.notes">
+                <h4 class="eyebrow" data-i18n="ui.paper-notes.conduta-e-anotacoes-da">Conduta e anotações da equipe de saúde</h4>
+                <div class="notes-lines"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                <div class="signature"><span data-i18n="ui.paper-notes.assinatura-e-carimbo">Assinatura e carimbo: ______________________________</span><span data-i18n="ui.paper-notes.data">Data: ____/____/______</span></div>
+            </div>
+
+            <div id="print-days" class="paper-offscreen hidden" aria-hidden="true" inert>
+                <div class="report-print-head">
+                    <h2 class="card__title" data-i18n="ui.print-days.anexo-dias-em-detalhe">Anexo: dias em detalhe</h2>
+                    <p class="hint" data-i18n="ui.print-days.cada-dia-como-no">Cada dia como no Diário: glicose com bolus, carboidratos, glicemia de dedo, anotações e eventos, insulina e carboidratos ativos, e a basal na faixa de baixo; ao lado, os números do dia.</p>
+                    <div class="legend">
+                        <span class="legend__item" data-i18n="ui.print-days.bolus"><span class="swatch swatch--bolus" data-i18n-slot="swatch"></span>Bolus</span>
+                        <span class="legend__item" data-i18n="ui.print-days.carboidratos"><span class="swatch swatch--carbs" data-i18n-slot="swatch"></span>Carboidratos</span>
+                        <span class="legend__item" data-i18n="ui.print-days.glicemia-de-dedo"><span class="swatch swatch--dot" style="--swatch: var(--bad)" data-i18n-slot="swatch"></span>Glicemia de dedo</span>
+                        <span class="legend__item" data-i18n="ui.print-days.insulina-ativa"><span class="swatch swatch--line" style="--swatch: var(--accent)" data-i18n-slot="swatch"></span>Insulina ativa</span>
+                        <span class="legend__item" data-i18n="ui.print-days.carboidratos-ativos"><span class="swatch swatch--line swatch--dashed" style="--swatch: var(--warn)" data-i18n-slot="swatch"></span>Carboidratos ativos</span>
+                        <span class="legend__item" data-i18n="ui.print-days.basal-entregue-faixa-de"><span class="swatch swatch--area" style="--swatch: var(--series-2)" data-i18n-slot="swatch"></span>Basal entregue (faixa de baixo)</span>
+                        <span class="legend__item" data-i18n="ui.print-days.basal-programada"><span class="swatch swatch--line swatch--dashed" style="--swatch: var(--text-muted)" data-i18n-slot="swatch"></span>Basal programada</span>
+                        <span class="legend__item" data-i18n="ui.print-days.anotacoes-e-eventos"><span class="swatch swatch--line swatch--dashed" style="--swatch: var(--text-muted)" data-i18n-slot="swatch"></span>Anotações e eventos</span>
+                    </div>
+                </div>
+                <div id="print-days-list" class="stack"></div>
+            </div>
+        </section>
+
+        <section id="page-daily" role="tabpanel" aria-labelledby="nav-daily" class="stack hidden">
+            <div class="print-only report-print-head">
+                <h1 class="card__title" data-i18n="ui.page-daily.diario-de-glicose">Diário de glicose</h1>
+                <p id="daily-paper-period" class="muted"></p>
+                <p id="daily-paper-source" class="hint"></p>
+                <div class="legend">
+                    <span class="legend__item" data-i18n="ui.page-daily.bolus"><span class="swatch swatch--bolus" data-i18n-slot="swatch"></span>Bolus</span>
+                    <span class="legend__item" data-i18n="ui.page-daily.carboidratos"><span class="swatch swatch--carbs" data-i18n-slot="swatch"></span>Carboidratos</span>
+                    <span class="legend__item" data-i18n="ui.page-daily.glicemia-de-dedo"><span class="swatch swatch--dot" style="--swatch: var(--bad)" data-i18n-slot="swatch"></span>Glicemia de dedo</span>
+                    <span class="legend__item" data-i18n="ui.page-daily.insulina-ativa"><span class="swatch swatch--line" style="--swatch: var(--accent)" data-i18n-slot="swatch"></span>Insulina ativa</span>
+                    <span class="legend__item" data-i18n="ui.page-daily.carboidratos-ativos"><span class="swatch swatch--line swatch--dashed" style="--swatch: var(--warn)" data-i18n-slot="swatch"></span>Carboidratos ativos</span>
+                    <span class="legend__item" data-i18n="ui.page-daily.basal-entregue-faixa-de"><span class="swatch swatch--area" style="--swatch: var(--series-2)" data-i18n-slot="swatch"></span>Basal entregue (faixa de baixo)</span>
+                    <span class="legend__item" data-i18n="ui.page-daily.basal-programada"><span class="swatch swatch--line swatch--dashed" style="--swatch: var(--text-muted)" data-i18n-slot="swatch"></span>Basal programada</span>
+                    <span class="legend__item" data-i18n="ui.page-daily.anotacoes-e-eventos"><span class="swatch swatch--line swatch--dashed" style="--swatch: var(--text-muted)" data-i18n-slot="swatch"></span>Anotações e eventos</span>
+                </div>
+            </div>
+
+            <div class="report-head screen-only row row--between">
+                <div>
+                    <h2 class="card__title" data-i18n="ui.page-daily.diario">Diário</h2>
+                    <p class="muted" data-i18n="ui.page-daily.os-dias-do-periodo">Os dias do período, um embaixo do outro: glicose, tratamentos e basal de cada dia, com os números dele ao lado.</p>
+                </div>
+                <button id="daily-print" type="button" class="btn btn--primary" data-i18n="ui.daily-print">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z"/></svg>
+                    Imprimir
+                </button>
+            </div>
+
+            <div id="daily-period-bar" class="card screen-only period-card">
+                <div class="row row--between">
+                    <div class="row fill">
+                        <span class="field__label" data-i18n="ui.daily-period-bar.periodo">Período</span>
+                        <div id="daily-period-buttons" class="segmented" role="group" aria-label="Período do Diário" data-i18n-attr="aria-label:ui.daily-period-buttons.aria-label">
+                            <button type="button" data-days="3" class="segmented__btn" aria-pressed="false" data-i18n="ui.daily-period-buttons.3-dias">3 dias</button>
+                            <button type="button" data-days="7" class="segmented__btn" aria-pressed="true" data-i18n="ui.daily-period-buttons.7-dias">7 dias</button>
+                            <button type="button" data-days="14" class="segmented__btn" aria-pressed="false" data-i18n="ui.daily-period-buttons.14-dias">14 dias</button>
+                            <button type="button" data-days="30" class="segmented__btn" aria-pressed="false" data-i18n="ui.daily-period-buttons.30-dias">30 dias</button>
+                            <button type="button" data-days="90" class="segmented__btn" aria-pressed="false" data-i18n="ui.daily-period-buttons.90-dias">90 dias</button>
+                            <button type="button" id="daily-period-custom" class="segmented__btn" aria-pressed="false" data-i18n="ui.daily-period-custom">Outro</button>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <label class="field__label" for="daily-order" data-i18n="ui.daily-period-bar.ordem">Ordem</label>
+                        <select id="daily-order" class="select select--auto">
+                            <option value="newest" data-i18n="ui.daily-order.mais-recentes-primeiro">Mais recentes primeiro</option>
+                            <option value="oldest" data-i18n="ui.daily-order.mais-antigos-primeiro">Mais antigos primeiro</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="daily-period-dates" class="date-range hidden">
+                    <label class="field" for="daily-period-start"><span class="field__label" data-i18n="ui.daily-period-dates.de">De</span><input type="date" id="daily-period-start" class="input"></label>
+                    <label class="field" for="daily-period-end"><span class="field__label" data-i18n="ui.daily-period-dates.ate">Até</span><input type="date" id="daily-period-end" class="input"></label>
+                </div>
+                <!-- celular: as camadas ficam recolhidas atrás deste botão (daily.js) -->
+                <button type="button" id="daily-layers-toggle" class="btn-link daily-layers__toggle" aria-expanded="false" aria-controls="daily-layers" data-i18n="ui.daily-layers-toggle">Camadas do gráfico</button>
+                <fieldset id="daily-layers" class="daily-layers">
+                    <legend class="field__label" data-i18n="ui.daily-layers.mostrar-no-grafico">Mostrar no gráfico</legend>
+                    <label class="check" data-i18n="ui.daily-layers.basal"><input type="checkbox" value="basal" checked data-i18n-slot="input"> <span class="swatch swatch--area" style="--swatch: var(--series-2)" data-i18n-slot="swatch"></span>Basal</label>
+                    <label class="check" data-i18n="ui.daily-layers.bolus"><input type="checkbox" value="bolus" checked data-i18n-slot="input"> <span class="swatch swatch--bolus" data-i18n-slot="swatch"></span>Bolus</label>
+                    <label class="check" data-i18n="ui.daily-layers.carboidratos"><input type="checkbox" value="carbs" checked data-i18n-slot="input"> <span class="swatch swatch--carbs" data-i18n-slot="swatch"></span>Carboidratos</label>
+                    <label class="check" data-i18n="ui.daily-layers.insulina-ativa"><input type="checkbox" value="iob" checked data-i18n-slot="input"> <span class="swatch swatch--line" style="--swatch: var(--accent)" data-i18n-slot="swatch"></span>Insulina ativa</label>
+                    <label class="check" data-i18n="ui.daily-layers.carboidratos-ativos"><input type="checkbox" value="cob" checked data-i18n-slot="input"> <span class="swatch swatch--line swatch--dashed" style="--swatch: var(--warn)" data-i18n-slot="swatch"></span>Carboidratos ativos</label>
+                    <label class="check" data-i18n="ui.daily-layers.anotacoes-e-eventos"><input type="checkbox" value="events" checked data-i18n-slot="input"> <span class="swatch swatch--line swatch--dashed" style="--swatch: var(--text-muted)" data-i18n-slot="swatch"></span>Anotações e eventos</label>
+                    <label class="check" data-i18n="ui.daily-layers.glicemia-de-dedo"><input type="checkbox" value="bg" checked data-i18n-slot="input"> <span class="swatch swatch--dot" style="--swatch: var(--bad)" data-i18n-slot="swatch"></span>Glicemia de dedo</label>
+                    <p id="daily-layers-unchosen" class="hint hidden" data-i18n="ui.daily-layers-unchosen">A insulina ativa e os carboidratos ativos aparecem depois de você escolher como calculá-los, no Tempo real.</p>
+                </fieldset>
+            </div>
+
+            <div id="daily-loading" class="card loading-card hidden" role="status">
+                <span class="spinner" aria-hidden="true"></span>
+                <div class="loading-card__text">
+                    <h3 id="daily-loading-title" class="card__title" data-i18n="ui.daily-loading-title">Carregando o Diário</h3>
+                    <p id="daily-loading-text" class="muted" data-i18n="ui.daily-loading-text">Baixando os dados do Nightscout…</p>
+                    <progress id="daily-loading-progress" class="progress" max="100" value="0" aria-label="Progresso do carregamento do Diário" data-i18n-attr="aria-label:ui.daily-loading-progress.aria-label"></progress>
+                </div>
+            </div>
+
+            <div id="daily-empty" class="card hidden"><p id="daily-empty-text" class="muted"></p></div>
+
+            <div id="daily-body" class="stack hidden">
+                <div id="daily-period" class="card">
+                    <h3 class="card__title" data-i18n="ui.daily-period.media-do-periodo">Média do período</h3>
+                    <p id="daily-period-subtitle" class="card__subtitle"></p>
+                    <div class="cols cols--3 mt">
+                        <div class="day-row__stats">
+                            <h4 data-i18n="ui.daily-period.glicose">Glicose</h4>
+                            <div id="daily-period-ranges" class="daily-ranges" aria-hidden="true"></div>
+                            <div id="daily-period-glucose" class="kv mt"></div>
+                        </div>
+                        <div class="day-row__stats daily-period__more">
+                            <h4 data-i18n="ui.daily-period.insulina-por-dia">Insulina por dia</h4>
+                            <div id="daily-period-split" class="split-bar" aria-hidden="true"></div>
+                            <div id="daily-period-insulin" class="kv"></div>
+                        </div>
+                        <div class="day-row__stats daily-period__more">
+                            <h4 data-i18n="ui.daily-period.alimentacao-por-dia">Alimentação por dia</h4>
+                            <div id="daily-period-food" class="kv"></div>
+                        </div>
+                    </div>
+                    <!-- celular: insulina e alimentação num resumo de uma linha; o detalhe abre no botão -->
+                    <p id="daily-period-summary" class="day-row__summary daily-period__summary"></p>
+                    <button type="button" id="daily-period-toggle" class="btn-link day-row__toggle daily-period__toggle" aria-expanded="false" data-i18n="ui.daily-period-toggle">Mais números do período</button>
+                    <p class="hint mt" data-i18n="ui.daily-period.insulina-e-carboidratos-media">Insulina e carboidratos: média dos dias completos com registros. A insulina ativa e os carboidratos ativos dos gráficos são calculados pelos registros e pelo perfil de cada dia (não são os do loop).</p>
+                </div>
+                <div id="daily-days" class="stack"></div>
+            </div>
+        </section>
+
+        <section id="page-careportal" role="tabpanel" aria-labelledby="nav-careportal" class="stack hidden">
+            <div id="sites-card" class="card sites-card hidden">
+                <h3 class="card__title" data-i18n="ui.sites-card.locais-de-hoje">Locais de hoje</h3>
+                <p class="card__subtitle" data-i18n="ui.sites-card.onde-a-insulina-ja">Onde a insulina já foi aplicada hoje e o próximo local sugerido, para trocar de região a cada dose.</p>
+                <p id="sites-pump" class="hint mt hidden"><span id="sites-pump-text"></span> <button type="button" id="sites-toggle" class="btn-link" aria-expanded="false" aria-controls="sites-body"></button></p>
+                <div id="sites-body" class="sites-body mt">
+                    <div id="sites-map" class="site-map site-map--small"></div>
+                    <div class="sites-info">
+                        <p id="sites-suggest" class="sites-suggest"></p>
+                        <ol id="sites-list" class="sites-list hidden"></ol>
+                        <p id="sites-empty" class="hint hidden"></p>
+                        <div id="sites-pending" class="site-pending hidden">
+                            <p id="sites-pending-title" class="notice warn"></p>
+                            <div id="sites-pending-list" class="site-pending__list mt"></div>
+                            <p class="hint mt" data-i18n="ui.site-pending.lancou-a-dose-em">Lançou a dose em outro app, como o xDrip? Toque nela para dizer onde aplicou. A dose não é alterada: o local fica num registro à parte.</p>
+                        </div>
+                        <details class="disclosure">
+                            <summary data-i18n="ui.sites-card.como-ler">Como ler</summary>
+                            <p class="hint mt" data-i18n="ui.sites-card.desde-00-00-o">Desde 00:00. O número é a ordem do dia; contorno tracejado: o próximo local sugerido, o que está há mais tempo sem uso. Trocar de região a cada dose evita a lipo-hipertrofia, que atrapalha a absorção.</p>
+                        </details>
+                    </div>
+                </div>
+            </div>
+
+            <div id="treat-card" class="card">
+                <h3 class="card__title" data-i18n="ui.treat-card.registrar-no-careportal">Registrar no Careportal</h3>
+                <p class="card__subtitle" data-i18n="ui.treat-card.envia-o-registro-direto">Envia o registro direto para o seu Nightscout.</p>
+                <p id="treat-permission" class="notice warn mt hidden"></p>
+                <form id="treat-form" class="cols cols--3 mt">
+                    <label class="field" for="treat-carbs"><span class="field__label" data-i18n="ui.treat-form.carboidratos-g">Carboidratos (g)</span><input type="text" inputmode="decimal" autocomplete="off" id="treat-carbs" class="input" placeholder="Ex: 45" data-i18n-attr="placeholder:ui.treat-carbs.placeholder"></label>
+                    <label class="field" for="treat-insulin"><span class="field__label" data-i18n="ui.treat-form.insulina-rapida-u">Insulina rápida (U)</span><input type="text" inputmode="decimal" autocomplete="off" id="treat-insulin" class="input" placeholder="Ex: 3,5" data-i18n-attr="placeholder:ui.treat-insulin.placeholder"></label>
+                    <label class="field treat-glucose" for="treat-glucose"><span class="field__label" data-i18n="ui.treat-form.glicemia-capilar">Glicemia capilar</span><input type="text" inputmode="decimal" autocomplete="off" id="treat-glucose" class="input" placeholder="mg/dL (ex: 112)" data-i18n-attr="placeholder:ui.treat-glucose.placeholder"></label>
+                    <div class="field span-all treat-time">
+                        <label class="field__label" for="treat-time" data-i18n="ui.treat-time.horario">Horário</label>
+                        <div class="treat-time-row">
+                            <input type="datetime-local" id="treat-time" class="input" step="60">
+                            <div class="treat-time-quick" role="group" aria-label="Atalhos do horário" data-i18n-attr="aria-label:ui.treat-time-quick.aria">
+                                <button type="button" class="btn btn--sm" data-time-back="0" data-i18n="ui.treat-time.agora">Agora</button>
+                                <button type="button" class="btn btn--sm" data-time-back="15" data-i18n="ui.treat-time.menos-15">−15 min</button>
+                                <button type="button" class="btn btn--sm" data-time-back="30" data-i18n="ui.treat-time.menos-30">−30 min</button>
+                                <button type="button" class="btn btn--sm" data-time-back="60" data-i18n="ui.treat-time.menos-60">−1 h</button>
+                            </div>
+                        </div>
+                        <p id="treat-time-hint" class="hint hidden" aria-live="polite"></p>
+                    </div>
+                    <label class="field span-all" for="treat-notes"><span class="field__label" data-i18n="ui.treat-form.observacoes">Observações</span><input type="text" id="treat-notes" class="input" placeholder="Ex: lanche da tarde, correção" data-i18n-attr="placeholder:ui.treat-notes.placeholder"></label>
+                    <div id="treat-site-field" class="field span-all site-field hidden">
+                        <div class="row row--between"><span class="field__label" data-i18n="ui.treat-site.local-da-aplicacao">Local da aplicação (opcional)</span><button type="button" id="treat-site-clear" class="btn btn--ghost btn--sm hidden" data-i18n="ui.treat-site-clear">Limpar</button></div>
+                        <div id="treat-site-map" class="site-map"></div>
+                        <p id="treat-site-choice" class="hint" aria-live="polite"></p>
+                        <p id="treat-site-warn" class="notice warn hidden"></p>
+                    </div>
+                    <div class="row row--right span-all treat-actions">
+                        <button type="button" id="treat-sensor-change" class="btn" title="Registra no Nightscout que um sensor novo foi colocado, no horário do campo Horário (evento 'Sensor Change')" data-i18n="ui.treat-sensor-change" data-i18n-attr="title:ui.treat-sensor-change.title">Registrar troca de sensor</button>
+                        <button type="button" id="treat-submit" class="btn btn--primary"><span id="treat-spinner" class="spinner hidden" aria-hidden="true"></span><span data-i18n="ui.treat-submit.salvar-registro">Salvar registro</span></button>
+                    </div>
+                </form>
+                <div id="treat-feedback" class="notice mt hidden"></div>
+            </div>
+
+            <div class="card">
+                <h2 class="card__title" data-i18n="ui.page-careportal.contador-de-carboidratos-e">Contador de carboidratos e UGP</h2>
+                <p class="card__subtitle" data-i18n="ui.page-careportal.monte-a-refeicao-para">Monte a refeição para somar carboidratos, proteínas, gorduras e UGP. Confira o rótulo e siga a orientação da sua equipe de saúde.</p>
+                <details class="disclosure carb-sources">
+                    <summary data-i18n="ui.page-careportal.de-onde-vem-os">De onde vêm os valores</summary>
+                    <p class="hint mt" data-i18n="ui.page-careportal.da-taco-nepa-unicamp">Da TACO (NEPA/Unicamp, 4ª ed., 2011) e, para pratos prontos, lanches e salgados que ela não tem, do IBGE (POF 2008-2009, só em gramas); a fonte aparece ao escolher o alimento. As medidas caseiras são estimativas.</p>
+                </details>
+                <div class="carb-layout">
+                    <div class="stack">
+                        <h3 class="eyebrow tone-accent" data-i18n="ui.page-careportal.adicionar-alimento">Adicionar alimento</h3>
+                        <label class="field" for="food-search"><span class="field__label" data-i18n="ui.page-careportal.buscar-alimento">Buscar alimento</span><input type="search" id="food-search" class="input" placeholder="Ex.: feijão, pão de queijo, banana" autocomplete="off" aria-describedby="food-search-count" data-i18n-attr="placeholder:ui.food-search.placeholder"></label>
+                        <label class="field" for="food-pick"><span class="field__label" data-i18n="ui.page-careportal.alimento">Alimento <span id="food-search-count" class="hint" aria-live="polite" data-i18n-slot="foodSearchCount"></span></span><select id="food-pick" class="select"></select></label>
+                        <div class="pair">
+                            <label class="field" for="food-qty"><span class="field__label" data-i18n="ui.page-careportal.quantidade">Quantidade</span><input type="text" inputmode="decimal" autocomplete="off" id="food-qty" class="input" value="100"></label>
+                            <label class="field" for="food-measure"><span class="field__label" data-i18n="ui.page-careportal.medida">Medida</span><select id="food-measure" class="select"></select></label>
+                        </div>
+                        <div class="row row--between"><span id="food-unit" class="hint"></span><button type="button" id="food-add" class="btn btn--primary" data-i18n="ui.food-add">Adicionar</button></div>
+                        <details class="panel label-food">
+                            <summary class="eyebrow" data-i18n="ui.page-careportal.alimento-do-rotulo-fora">Alimento do rótulo (fora da lista)</summary>
+                            <input type="text" id="label-food-name" class="input" placeholder="Nome (ex: barra de cereal)" data-i18n-attr="placeholder:ui.label-food-name.placeholder">
+                            <div class="trio">
+                                <label class="field" for="label-food-carbs"><span class="field__label" data-i18n="ui.page-careportal.carb-g">Carb. (g)</span><input type="text" inputmode="decimal" autocomplete="off" id="label-food-carbs" class="input input--center" placeholder="0"></label>
+                                <label class="field" for="label-food-protein"><span class="field__label" data-i18n="ui.page-careportal.prot-g">Prot. (g)</span><input type="text" inputmode="decimal" autocomplete="off" id="label-food-protein" class="input input--center" placeholder="0"></label>
+                                <label class="field" for="label-food-fat"><span class="field__label" data-i18n="ui.page-careportal.gord-g">Gord. (g)</span><input type="text" inputmode="decimal" autocomplete="off" id="label-food-fat" class="input input--center" placeholder="0"></label>
+                            </div>
+                            <button type="button" id="label-food-add" class="btn btn--block" data-i18n="ui.label-food-add">Adicionar do rótulo</button>
+                        </details>
+                    </div>
+                    <div class="stack">
+                        <div class="row row--between"><h3 class="eyebrow tone-accent" data-i18n="ui.page-careportal.refeicao">Refeição</h3><button type="button" id="meal-clear" class="btn btn--ghost tone-bad" data-i18n="ui.meal-clear">Esvaziar</button></div>
+                        <div class="meal-list"><ul id="meal-items"><li class="meal-item hint" data-i18n="ui.meal-items.adicione-alimentos-para-somar">Adicione alimentos para somar.</li></ul></div>
+                        <div class="totals">
+                            <div class="tile"><span class="tile__label" data-i18n="ui.page-careportal.carboidratos">Carboidratos</span><span id="meal-carbs" class="tile__value tone-accent">0 <span class="metric__unit">g</span></span></div>
+                            <div class="tile"><span class="tile__label" data-i18n="ui.page-careportal.proteinas">Proteínas</span><span id="meal-protein" class="tile__value">0 <span class="metric__unit">g</span></span></div>
+                            <div class="tile"><span class="tile__label" data-i18n="ui.page-careportal.gorduras">Gorduras</span><span id="meal-fat" class="tile__value">0 <span class="metric__unit">g</span></span></div>
+                            <div class="tile"><span class="tile__label" data-i18n="ui.page-careportal.calorias">Calorias</span><span id="meal-kcal" class="tile__value">0 <span class="metric__unit" data-i18n="ui.meal-kcal.kcal">kcal</span></span></div>
+                        </div>
+                        <div id="meal-fpu-panel" class="notice info hidden"><p data-i18n="ui.meal-fpu-panel.gordura-e-proteina-atrasam"><strong data-i18n="ui.meal-fpu-panel.muita-gordura-e-proteina" data-i18n-slot="strong">Muita gordura e proteína: <span id="meal-fpu" data-i18n-slot="mealFpu">0.0</span> UGP.</strong> Gordura e proteína atrasam a digestão, e a glicose costuma subir horas depois da refeição. Combine com sua equipe como cobrir esse aumento (bolus estendido, por exemplo).</p></div>
+                        <div id="meal-time-field" class="field treat-time">
+                            <label class="field__label" for="meal-time" data-i18n="ui.meal-time.horario">Horário da refeição</label>
+                            <div class="treat-time-row">
+                                <input type="datetime-local" id="meal-time" class="input" step="60">
+                                <div class="treat-time-quick" role="group" aria-label="Atalhos do horário" data-i18n-attr="aria-label:ui.treat-time-quick.aria">
+                                    <button type="button" class="btn btn--sm" data-time-back="0" data-i18n="ui.treat-time.agora">Agora</button>
+                                    <button type="button" class="btn btn--sm" data-time-back="15" data-i18n="ui.treat-time.menos-15">−15 min</button>
+                                    <button type="button" class="btn btn--sm" data-time-back="30" data-i18n="ui.treat-time.menos-30">−30 min</button>
+                                    <button type="button" class="btn btn--sm" data-time-back="60" data-i18n="ui.treat-time.menos-60">−1 h</button>
+                                </div>
+                            </div>
+                        </div>
+                        <button type="button" id="meal-to-treatment" class="btn btn--primary btn--block" data-i18n="ui.meal-to-treatment">Levar os carboidratos para o registro</button>
+                        <div class="row"><input type="text" id="fav-name" class="input fill" placeholder="Nome do prato, ex.: café da manhã" data-i18n-attr="placeholder:ui.fav-name.placeholder"><button type="button" id="fav-save" class="btn" data-i18n="ui.fav-save">Salvar prato</button></div>
+                        <div class="row" id="fav-list"><span class="field__label" data-i18n="ui.fav-list.favoritos">Favoritos:</span><span class="hint" data-i18n="ui.fav-list.voce-ainda-nao-salvou">Você ainda não salvou pratos.</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="recent-card" class="card">
+                <h3 class="card__title" data-i18n="ui.recent-card.registros-recentes">Registros recentes</h3>
+                <p class="card__subtitle" data-i18n="ui.recent-card.os-ultimos-registros-do">Os últimos registros do Careportal. Dá para apagar um registro errado.</p>
+                <div class="custom-table-wrap mt">
+                    <table class="custom-table recent-table">
+                        <thead><tr><th data-i18n="ui.recent-card.horario">Horário</th><th data-i18n="ui.recent-card.tipo">Tipo</th><th class="num" data-i18n="ui.recent-card.insulina-u">Insulina (U)</th><th class="num" data-i18n="ui.recent-card.carb-g">Carb. (g)</th><th class="num" data-i18n="ui.recent-card.glicemia">Glicemia</th><th data-i18n="ui.recent-card.observacoes">Observações</th><th class="num" data-i18n="ui.recent-card.apagar">Apagar</th></tr></thead>
+                        <tbody id="recent-treatments"><tr><td colspan="7" class="empty-cell" data-i18n="ui.recent-treatments.conecte-o-nightscout-para">Conecte o Nightscout para ver os registros.</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-live" role="tabpanel" aria-labelledby="nav-live" class="stack hidden">
+            <div class="live-top">
+                <div class="card live-now">
+                    <h3 id="bg-title" class="eyebrow" data-i18n="ui.bg-title">Glicose agora</h3>
+                    <div class="now-head">
+                        <div id="bg-ring" class="sgv-ring"><span id="bg-value" class="sgv-ring__value">--</span><span class="metric__unit" data-unit>mg/dL</span></div>
+                        <div class="now-trend">
+                            <div class="trend"><span id="bg-arrow" class="trend__arrow" aria-hidden="true"></span><span id="bg-trend" class="trend__label muted" data-i18n="ui.bg-trend">Aguardando leituras</span></div>
+                            <p class="hint"><span id="bg-delta"></span></p>
+                            <p><span id="bg-age" class="badge" data-i18n="ui.bg-age">Aguardando</span></p>
+                        </div>
+                    </div>
+                    <p id="bg-last" class="hint hidden"></p>
+                    <p id="bg-advice" class="muted" data-i18n="ui.bg-advice">Conecte-se para ver a glicose atual.</p>
+                    <!-- loop parado: à vista sem rolar, também no painel, onde o card do loop fica escondido (devices.js) -->
+                    <p id="loop-alert" class="notice loop-alert hidden" role="status"></p>
+                    <div class="kv mt">
+                        <div class="kv__row">
+                            <span class="kv__key" data-i18n="ui.page-live.insulina-ativa-iob">Insulina ativa (IOB)<span class="kv__sub" data-i18n-slot="kvSub"><span id="iob-source">--</span> · <button type="button" id="iob-curve-toggle" class="btn-link" aria-expanded="false" aria-controls="iob-curve" data-i18n="ui.iob-curve-toggle">alterar</button></span></span>
+                            <span id="iob" class="kv__val kv__val--keep">-- U</span>
+                        </div>
+                        <fieldset id="iob-curve" class="iob-curve hidden">
+                            <legend class="field__label" data-i18n="ui.iob-curve.como-calcular-a-insulina">Como calcular a insulina ativa</legend>
+                            <p id="iob-curve-hint" class="hint tone-warn hidden" data-i18n="ui.iob-curve-hint">Nenhum cálculo é mais certo que o outro, e cada um muda o número. Escolha o que você vai avaliar: até lá, a página não mostra a insulina ativa calculada por ela (só a que o loop envia).</p>
+                            <label class="check" data-i18n="ui.iob-curve.igual-ao-nightscout"><input type="radio" name="iob-curve" value="nightscout" autocomplete="off" data-i18n-slot="input"> Igual ao Nightscout</label>
+                            <label class="check" data-i18n="ui.iob-curve.rapida-humalog-novorapid-apidra"><input type="radio" name="iob-curve" value="rapid" autocomplete="off" data-i18n-slot="input"> Rápida — Humalog, Novorapid, Apidra</label>
+                            <label class="check" data-i18n="ui.iob-curve.ultrarrapida-fiasp-lyumjev"><input type="radio" name="iob-curve" value="ultra" autocomplete="off" data-i18n-slot="input"> Ultrarrápida — Fiasp, Lyumjev</label>
+                            <div id="iob-peak-field" class="iob-peak hidden">
+                                <label class="field" for="iob-peak"><span class="field__label" data-i18n="ui.iob-peak-field.pico-da-acao-minutos">Pico da ação (minutos depois do bolus)</span>
+                                    <input type="number" id="iob-peak" class="input" min="35" max="120" step="5" inputmode="numeric"></label>
+                                <p id="iob-peak-note" class="hint"></p>
+                            </div>
+                            <p id="iob-curve-note" class="hint" data-i18n="ui.iob-curve-note">A duração (DIA) vem do perfil do Nightscout.</p>
+                            <p class="hint" data-i18n="ui.iob-curve.fica-salva-neste-navegador">Fica salva neste navegador, para este Nightscout. Só orienta: não use para decidir doses.</p>
+                        </fieldset>
+                        <div class="kv__row">
+                            <span class="kv__key" data-i18n="ui.page-live.carboidratos-ativos-cob">Carboidratos ativos (COB)<span class="kv__sub" data-i18n-slot="kvSub"><span id="cob-source">--</span> · <button type="button" id="cob-mode-toggle" class="btn-link" aria-expanded="false" aria-controls="cob-mode" data-i18n="ui.cob-mode-toggle">alterar</button></span></span>
+                            <span id="cob" class="kv__val kv__val--keep">-- g</span>
+                        </div>
+                        <fieldset id="cob-mode" class="iob-curve hidden">
+                            <legend class="field__label" data-i18n="ui.cob-mode.como-calcular-os-carboidratos">Como calcular os carboidratos ativos</legend>
+                            <p id="cob-mode-hint" class="hint tone-warn hidden" data-i18n="ui.cob-mode-hint">Nenhum dos dois é mais certo que o outro, e cada um muda o número. Escolha o que você vai avaliar: até lá, a página não mostra os carboidratos ativos calculados por ela (só os que o loop envia).</p>
+                            <label class="check" data-i18n="ui.cob-mode.pelo-tempo-como-o"><input type="radio" name="cob-mode" value="time" autocomplete="off" data-i18n-slot="input"> Pelo tempo, como o Nightscout — cada refeição na velocidade do perfil (g/h)</label>
+                            <label class="check" data-i18n="ui.cob-mode.pelo-sensor-como-o"><input type="radio" name="cob-mode" value="sensor" autocomplete="off" data-i18n-slot="input"> Pelo sensor, como o AAPS — pelo que a glicose mostra</label>
+                            <p id="cob-mode-note" class="hint" data-i18n="ui.cob-mode-note">A insulina agindo vem da escolha da IOB.</p>
+                            <p class="hint" data-i18n="ui.cob-mode.fica-salva-neste-navegador">Fica salva neste navegador, para este Nightscout. Só orienta: não use para decidir doses.</p>
+                        </fieldset>
+                        <div class="kv__row"><span class="kv__key" data-i18n="ui.page-live.basal-programada">Basal programada</span><span id="basal-now" class="kv__val">-- U/h</span></div>
+                        <div id="temp-basal-row" class="kv__row hidden"><span class="kv__key" data-i18n="ui.temp-basal-row.basal-temporaria">Basal temporária</span><span id="temp-basal" class="kv__val">--</span></div>
+                        <div class="kv__row panel-skip"><span class="kv__key" data-i18n="ui.live-more.sensor">Sensor</span><span id="age-sensor" class="kv__val">--</span></div>
+                    </div>
+                </div>
+
+                <div class="card live-chart">
+                    <div class="card__head chart-head">
+                        <h3 id="forecast-title" class="card__title" data-i18n="ui.forecast-title">Últimas 3 horas</h3>
+                        <div id="live-hours" class="segmented segmented--inline" role="group" aria-label="Período do gráfico" data-i18n-attr="aria-label:ui.live-hours.aria-label">
+                            <button type="button" data-hours="3" class="segmented__btn" aria-pressed="true">3 h</button>
+                            <button type="button" data-hours="6" class="segmented__btn" aria-pressed="false">6 h</button>
+                            <button type="button" data-hours="12" class="segmented__btn" aria-pressed="false">12 h</button>
+                            <button type="button" data-hours="24" class="segmented__btn" aria-pressed="false">24 h</button>
+                        </div>
+                    </div>
+                <!-- celular: a hora e o valor do ponto tocado, aqui, e não por cima do gráfico (liveCharts.js) -->
+                <p id="forecast-readout" class="chart-readout" data-i18n="ui.forecast-readout">Toque no gráfico para ver a hora e o valor.</p>
+                <div class="chart"><canvas id="forecast-chart" role="img" aria-label="Glicose recente e projeção" data-i18n-attr="aria-label:ui.forecast-chart.aria-label"></canvas></div>
+                <div id="insulin-panel" class="insulin-panel hidden">
+                    <div class="insulin-panel__head">
+                        <h4 id="insulin-title" class="eyebrow" data-i18n="ui.insulin-title">Insulina dos bolus</h4>
+                        <!-- legenda e leitura: com o dedo ou o mouse no gráfico, a hora e os valores (liveCharts.js) -->
+                        <div class="insulin-legend">
+                            <span id="insulin-read-time" class="insulin-legend__time hidden"></span>
+                            <span class="legend__item"><span class="swatch swatch--area" style="--swatch: var(--accent)"></span><span id="insulin-read-iob" data-i18n="ui.insulin-read-iob">Ativa (U, à esquerda)</span></span>
+                            <span class="legend__item"><span class="swatch swatch--line" style="--swatch: var(--series-2)"></span><span id="insulin-read-act" data-i18n="ui.insulin-read-act">Ação (U/h, à direita)</span></span>
+                        </div>
+                    </div>
+                    <div class="chart chart--insulin"><canvas id="live-insulin-chart" role="img" aria-label="Insulina dos bolus ao longo do tempo" data-i18n-attr="aria-label:ui.live-insulin-chart.aria-label"></canvas></div>
+                </div>
+                <div class="card__foot">
+                    <p id="forecast-note" class="hint" data-i18n="ui.forecast-note">Aguardando leituras…</p>
+                    <!-- Modo painel: o Tempo real sozinho, em tela cheia, para uma tela de acompanhamento (panel.js) -->
+                    <p id="panel-links" class="hint panel-links screen-only" data-i18n="ui.panel-links">Modo painel:
+                        <a class="link-btn" href="?painel" data-i18n="ui.panel-links.glicose-e-graficos" data-i18n-slot="linkBtn">Glicose e gráficos</a> ·
+                        <a class="link-btn" href="?painel=glicose" data-i18n="ui.panel-links.so-a-glicose" data-i18n-slot="linkBtn2">Só a glicose</a> ·
+                        <a class="link-btn" href="?painel=graficos" data-i18n="ui.panel-links.so-os-graficos" data-i18n-slot="linkBtn3">Só os gráficos</a></p>
+                    <details class="disclosure mt">
+                        <summary data-i18n="ui.page-live.como-ler-o-grafico">Como ler o gráfico</summary>
+                        <p id="forecast-detail" class="hint mt hidden"></p>
+                        <div class="legend mt">
+                            <span class="legend__item" data-i18n="ui.page-live.linha-cheia-leituras-do"><span class="swatch swatch--line r-target" data-i18n-slot="swatch"></span>Linha cheia: leituras do sensor (a cor segue a faixa)</span>
+                            <span class="legend__item" data-i18n="ui.page-live.linha-tracejada-projecao-de"><span class="swatch swatch--dashed" style="--swatch: var(--series-2)" data-i18n-slot="swatch"></span>Linha tracejada: projeção de 90 minutos (sem projeção se a leitura mais nova tem mais de 15 min)</span>
+                            <span class="legend__item" data-i18n="ui.page-live.bolus-u"><span class="swatch swatch--bolus" data-i18n-slot="swatch"></span>Bolus (U)</span>
+                            <span class="legend__item" data-i18n="ui.page-live.carboidratos-g"><span class="swatch swatch--carbs" data-i18n-slot="swatch"></span>Carboidratos (g)</span>
+                        </div>
+                        <p class="hint mt" data-i18n="ui.page-live.quando-o-seu-loop">Quando o seu loop publica a previsão (Loop, AAPS, Trio), ela é usada. Sem ela, é uma estimativa simples: tendência recente e IOB/COB, só se o perfil tiver sensibilidade e relação de carboidratos. Os microbolus automáticos do loop não são marcados. Só orienta: não use para decidir doses.</p>
+                        <p class="hint mt" data-i18n="ui.page-live.embaixo-a-insulina-dos">Embaixo, a insulina dos bolus, somando todas as doses (com os microbolus do loop). <strong data-i18n="ui.page-live.ativa" data-i18n-slot="strong">Ativa</strong>: quanto das doses ainda falta agir (U), a insulina ativa dos bolus. <strong data-i18n="ui.page-live.acao" data-i18n-slot="strong2">Ação</strong>: quanto está agindo em cada momento (U/h), com o pico perto de 55 min na ultrarrápida e de 75 min na rápida (ajustável em "alterar" da insulina ativa). <strong data-i18n="ui.page-live.faixas-sombreadas" data-i18n-slot="strong3">Faixas sombreadas</strong>: a fase de ação forte de cada dose, acima de 70% do pico dela, com o pico marcado (uma dose nova não muda a fase da anterior); no gráfico da glicose, cada dose também tem a sua fase forte, num retângulo claro (onde as fases de doses próximas se sobrepõem, a cor fica mais forte: mais insulina agindo ao mesmo tempo), e o seu pico, numa linha tracejada vertical, do bolus até o fim da ação forte dela (os microbolus do loop não entram). É a curva teórica: no sensor, o efeito costuma aparecer mais tarde, principalmente com refeição (a glicose da comida sobe primeiro, e o sensor mede com 5 a 15 min de atraso). Usa a curva escolhida em "alterar" da insulina ativa. Só os bolus: o loop também conta as basais temporárias, então a IOB dele pode ser diferente. A parte depois de "agora" é o que vem pela frente, se nada mudar.</p>
+                    </details>
+                </div>
+                </div>
+                <!-- Loop e bomba: só com dados de loop ou da bomba (devices.js, paintLoopCard) -->
+                <div id="loop-card" class="card loop-card hidden">
+                    <h3 id="loop-card-title" class="eyebrow"></h3>
+                    <div class="kv mt">
+                        <div id="loop-row" class="kv__row hidden"><span class="kv__key" data-i18n="ui.loop-row.loop">Loop</span><span id="loop-state" class="kv__val tone-muted">--</span></div>
+                        <div id="age-cannula-row" class="kv__row hidden"><span class="kv__key" data-i18n="ui.age-cannula-row.canula">Cânula</span><span id="age-cannula" class="kv__val">--</span></div>
+                        <div id="age-pump-battery-row" class="kv__row hidden"><span class="kv__key" data-i18n="ui.age-pump-battery-row.bateria-da-bomba">Bateria da bomba</span><span id="age-pump-battery" class="kv__val">--</span></div>
+                    </div>
+                    <p id="loop-reason-row" class="hint mt hidden"><strong data-i18n="ui.loop-reason-row.ultima-acao-do-loop">Última ação do loop:</strong> <span id="loop-reason">--</span></p>
+                </div>
+            </div>
+
+            <div class="cols cols--2">
+                <div class="card today-card">
+                    <h4 class="eyebrow" data-i18n="ui.page-live.hoje">Hoje</h4>
+                    <div class="tiles tiles--4 mt">
+                        <div class="tile"><span class="tile__label" data-i18n="ui.page-live.no-alvo">No alvo</span><span id="today-in-range" class="tile__value">-- %</span></div>
+                        <div class="tile"><span class="tile__label" data-i18n="ui.page-live.media">Média</span><span id="today-mean" class="tile__value">--</span></div>
+                        <div class="tile"><span class="tile__label" data-i18n="ui.page-live.carboidratos">Carboidratos</span><span id="today-carbs" class="tile__value">-- g</span></div>
+                        <div class="tile"><span class="tile__label" data-i18n="ui.page-live.insulina">Insulina</span><span id="today-insulin" class="tile__value">-- U</span></div>
+                    </div>
+                    <div class="kv mt">
+                        <div class="kv__row"><span class="kv__key" data-i18n="ui.page-live.ultimo-bolus">Último bolus</span><span id="today-last-bolus" class="kv__val">--</span></div>
+                        <div class="kv__row"><span class="kv__key" data-i18n="ui.page-live.ultimo-carbo">Último carbo.</span><span id="today-last-carbs" class="kv__val">--</span></div>
+                    </div>
+                    <p class="hint mt" data-i18n="ui.page-live.desde-00-00-de">Desde 00:00 de hoje; "no alvo" usa a faixa-alvo do perfil de metas. Bolus e carboidratos: o último das últimas 24 horas (sem os microbolus automáticos do loop).</p>
+                </div>
+
+                <div class="card">
+                    <h4 class="eyebrow" data-i18n="ui.page-live.perfil-ativo">Perfil ativo</h4>
+                    <div class="kv mt">
+                        <div class="kv__row"><span class="kv__key" data-i18n="ui.page-live.acao-da-insulina-dia">Ação da insulina (DIA)</span><span id="profile-dia" class="kv__val">-- h</span></div>
+                        <div class="kv__row"><span class="kv__key" data-i18n="ui.page-live.relacao-de-carboidratos">Relação de carboidratos</span><span id="profile-cr" class="kv__val">1 U : -- g</span></div>
+                        <div class="kv__row"><span class="kv__key" data-i18n="ui.page-live.sensibilidade">Sensibilidade</span><span id="profile-isf" class="kv__val" data-i18n="ui.profile-isf">1 U : -- mg/dL</span></div>
+                    </div>
+                    <details class="disclosure mt">
+                        <summary data-i18n="ui.page-live.ver-a-basal-do">Ver a basal do dia</summary>
+                        <div class="chart chart--sm mt"><canvas id="profile-basal-chart" role="img" aria-label="Taxa basal programada ao longo do dia" data-i18n-attr="aria-label:ui.profile-basal-chart.aria-label"></canvas></div>
+                        <p class="hint mt" data-i18n="ui.page-live.basal-u-h-insulina">Basal (U/h): insulina programada para cada hora, que mantém a glicose estável em jejum. A linha vertical marca agora.</p>
+                    </details>
+                    <div class="row row--between hint mt"><span data-i18n="ui.page-live.perfil">Perfil: <strong id="profile-name" data-i18n-slot="profileName">--</strong></span><span id="profile-saved"></span></div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <dialog id="print-options" class="print-dialog screen-only" aria-labelledby="print-options-title">
+        <form id="print-options-form" method="dialog">
+            <h2 id="print-options-title" class="card__title" data-i18n="ui.print-options-title">Imprimir relatório</h2>
+            <label class="field" for="print-patient"><span class="field__label" data-i18n="ui.print-options-form.nome-do-paciente-opcional">Nome do paciente (opcional)</span>
+                <input type="text" id="print-patient" class="input" maxlength="80" autocomplete="off" placeholder="Ex: Maria da Silva" data-i18n-attr="placeholder:ui.print-patient.placeholder"></label>
+            <p class="print-dialog-hint" data-i18n="ui.print-options-form.fica-salvo-so-neste">Fica salvo só neste navegador e nunca é enviado ao Nightscout.</p>
+            <fieldset class="print-dialog-sections">
+                <legend data-i18n="ui.print-options-form.secoes-a-incluir">Seções a incluir</legend>
+                <div class="print-dialog-bulk">
+                    <button type="button" id="print-all" class="btn btn--ghost" data-i18n="ui.print-all">Marcar todas</button>
+                    <button type="button" id="print-none" class="btn btn--ghost" data-i18n="ui.print-none">Desmarcar todas</button>
+                </div>
+                <div id="print-sections"></div>
+            </fieldset>
+            <fieldset id="print-days-fieldset" class="print-dialog-sections">
+                <legend data-i18n="ui.print-days-fieldset.dias-em-detalhe-anexo">Dias em detalhe (anexo, cerca de meia página cada)</legend>
+                <div id="print-days-choices"></div>
+                <p class="print-dialog-hint mt" data-i18n="ui.print-days-fieldset.sugeridos-pelos-dias-com">Sugeridos pelos dias com hipoglicemia grave e pelo pior dia do período. Para incluir outro dia, abra-o no Diário e use "Incluir na impressão do relatório".</p>
+            </fieldset>
+            <p id="print-error" class="print-dialog-error" role="alert"></p>
+            <div class="print-dialog-actions">
+                <button type="button" id="print-cancel" class="btn" data-i18n="ui.print-cancel">Cancelar</button>
+                <button type="submit" id="print-go" class="btn btn--primary" data-i18n="ui.print-go">Imprimir</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="site-dialog" class="print-dialog site-dialog screen-only" aria-labelledby="site-dialog-title">
+        <div class="site-dialog__body">
+            <h2 id="site-dialog-title" class="card__title" data-i18n="ui.site-dialog-title">Onde foi aplicada?</h2>
+            <p id="site-dialog-dose" class="strong"></p>
+            <div id="site-dialog-map" class="site-map"></div>
+            <p id="site-dialog-choice" class="hint" aria-live="polite"></p>
+            <p id="site-dialog-warn" class="notice warn hidden"></p>
+            <p id="site-dialog-suggest" class="hint"></p>
+            <p id="site-dialog-error" class="print-dialog-error" role="alert"></p>
+            <div class="print-dialog-actions">
+                <button type="button" id="site-dialog-cancel" class="btn" data-i18n="ui.site-dialog-cancel">Cancelar</button>
+                <button type="button" id="site-dialog-save" class="btn btn--primary" data-i18n="ui.site-dialog-save">Salvar local</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Modo painel (?painel): botões que aparecem ao tocar ou mexer o mouse e somem sozinhos (panel.js) -->
+    <div id="panel-bar" class="panel-bar screen-only hidden" role="toolbar" aria-label="Modo painel" data-i18n-attr="aria-label:ui.panel-bar.aria-label">
+        <button id="panel-fullscreen" type="button" class="btn btn--sm hidden" data-i18n="ui.panel-fullscreen">Tela cheia</button>
+        <span id="panel-awake" class="panel-bar__note"></span>
+        <a id="panel-exit" class="btn btn--sm" href="./" data-i18n="ui.panel-exit">Sair do painel</a>
+    </div>
+
+    <footer class="app-footer screen-only">
+        <p data-i18n="ui.page.glicopage-as-informacoes-nao">GlicoPage · As informações não substituem a orientação da sua equipe de saúde.</p>
+        <p class="app-footer__dev" data-i18n="ui.page.em-desenvolvimento">Em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde.</p>
+        <p id="build-info" class="app-footer__build hidden"></p>
+    </footer>
+
+    <script src="vendor/chart.umd.min.js" defer></script>
+    <script type="module" src="js/main.js"></script>
+
+</body>
+</html>
+

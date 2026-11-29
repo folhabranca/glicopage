@@ -1,0 +1,65 @@
+# Configuração do Caddy do container: HTTPS com certificado automático (Let's Encrypt), HTTP/2 e
+# HTTP/3 (QUIC). É também a fonte única dos cabeçalhos de segurança: o tools/pages-build.sh gera o
+# _headers da Cloudflare a partir do bloco `header { ... }` abaixo, e o mock dos testes lê a CSP daqui.
+#
+# DOMAIN vem do ambiente do container (compose.yml / .env), lido quando o Caddy sobe: trocar
+# o domínio é só mudar a variável e recriar o container, sem novo build. Sem DOMAIN, vale localhost,
+# com um certificado da CA interna do Caddy (só para testes; o navegador não confia nele).
+{
+	admin off
+	# Não tenta instalar a CA interna (só usada com localhost) no sistema do container
+	skip_install_trust
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+(seguranca) {
+	# O app só fala com a própria origem e com o(s) Nightscout(s) em connect-src.
+	# __NS_ORIGINS__ é trocado no build (build arg NS_ORIGINS; padrão "https:" = qualquer HTTPS).
+	# style-src precisa de 'unsafe-inline' para atributos style (Chart.js e o HTML).
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' __NS_ORIGINS__; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "SAMEORIGIN"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}
+
+{$DOMAIN:localhost} {
+	import seguranca
+
+	# Cache por tipo de arquivo. index.html e version.json ficam com no-cache, para as abas abertas
+	# perceberem uma versão nova.
+	@revalidar path *.js *.css
+	@semana path *.woff2 *.svg *.png
+	@resto not path *.js *.css *.woff2 *.svg *.png
+	header @revalidar Cache-Control "public, max-age=0, must-revalidate"
+	header @semana Cache-Control "public, max-age=604800"
+	header @resto Cache-Control "no-cache"
+
+	encode zstd gzip
+
+	# Sem rotas próprias (a navegação fica no #): arquivo que não existe é 404, e não a página
+	# inicial com 200 no lugar de um .js ou .css
+	root * /srv
+	file_server
+
+	# Log sem query string (um link montado errado pode trazer a credencial na query) e sem cabeçalhos
+	log {
+		output stdout
+		format filter {
+			request>uri regexp \?.* ""
+			request>headers delete
+			resp_headers delete
+		}
+	}
+}
+
+# Só para o HEALTHCHECK, dentro do container (não publique esta porta)
+http://127.0.0.1:8081 {
+	respond /healthz "ok" 200
+}

@@ -1,0 +1,316 @@
+// Local de aplicação da insulina na aba Careportal: o mapa do corpo, o card "Locais de hoje" (onde
+// já foi aplicado, o próximo local e as doses sem local), a escolha do local no formulário e a janela
+// para dar o local a uma dose lançada em outro app (xDrip). As regras ficam em ../sites.js.
+// Fica no Careportal, e não no Tempo real: só interessa na hora de aplicar e registrar.
+import { $, h, show, setText } from '../dom.js';
+import { state, onReset, onRedraw, sequencer } from '../state.js';
+import { t, K } from '../i18n.js';
+import { decAuto } from '../units.js';
+import { ago } from '../today.js';
+import { detectTherapy } from '../insulin.js';
+import { isoParam, timeOf } from '../treatment.js';
+import { writeFailure } from '../api.js';
+import {
+    SITES, linkSites, pendingDoses, lastUse, suggestNext, recentUse, todaySites, buildSiteLink,
+    HISTORY_DAYS, DAY_MS
+} from '../sites.js';
+
+const HOUR_MS = 60 * 60 * 1000;
+const SVG = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs = {}, ...children) => {
+    const el = document.createElementNS(SVG, tag);
+    for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) el.setAttribute(k, v);
+    for (const c of children) if (c !== null && c !== undefined) el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    return el;
+};
+
+const SITE_KEYS = {
+    'abd-ul': K('site.abd-ul'), 'abd-ur': K('site.abd-ur'), 'abd-ll': K('site.abd-ll'), 'abd-lr': K('site.abd-lr'),
+    'thigh-l': K('site.thigh-l'), 'thigh-r': K('site.thigh-r'), 'arm-l': K('site.arm-l'), 'arm-r': K('site.arm-r'),
+    'butt-l': K('site.butt-l'), 'butt-r': K('site.butt-r')
+};
+export const siteText = site => t(SITE_KEYS[site] ?? site);
+// O que vai nas notas do Nightscout (lido por quem abre lá, no xDrip ou no AAPS)
+export const siteNote = site => t('sites.note', { site: siteText(site) });
+const doseText = d => t('sites.dose', { units: decAuto(d.insulin), time: state.clock.timeLabel(d.at) });
+
+// ---------- Mapa do corpo ----------
+// Frente (abdômen em quadrantes e coxas) e costas (braços e glúteos). Na frente, a esquerda da pessoa
+// fica à direita de quem olha; nas costas, do mesmo lado. As letras E e D dizem qual é qual.
+const REGIONS = {
+    'abd-ur': [43, 56, 21, 17], 'abd-ul': [66, 56, 21, 17], 'abd-lr': [43, 75, 21, 17], 'abd-ll': [66, 75, 21, 17],
+    'thigh-r': [44, 104, 19, 40], 'thigh-l': [67, 104, 19, 40],
+    'arm-l': [135, 40, 13, 30], 'arm-r': [202, 40, 13, 30],
+    'butt-l': [153, 84, 21, 21], 'butt-r': [176, 84, 21, 21]
+};
+const BODY = [
+    ['circle', { cx: 65, cy: 16, r: 11 }], ['rect', { x: 41, y: 30, width: 48, height: 70, rx: 9 }],
+    ['rect', { x: 25, y: 32, width: 13, height: 62, rx: 6 }], ['rect', { x: 92, y: 32, width: 13, height: 62, rx: 6 }],
+    ['rect', { x: 44, y: 102, width: 19, height: 72, rx: 7 }], ['rect', { x: 67, y: 102, width: 19, height: 72, rx: 7 }],
+    ['circle', { cx: 175, cy: 16, r: 11 }], ['rect', { x: 151, y: 30, width: 48, height: 78, rx: 9 }],
+    ['rect', { x: 135, y: 32, width: 13, height: 62, rx: 6 }], ['rect', { x: 202, y: 32, width: 13, height: 62, rx: 6 }],
+    ['rect', { x: 154, y: 106, width: 19, height: 68, rx: 7 }], ['rect', { x: 177, y: 106, width: 19, height: 68, rx: 7 }]
+];
+
+// opts: { selected, uses, now, suggested, marks: { site: texto }, repeats: Set, onPick }
+// Com onPick, cada região é um botão (Tab, Enter e Espaço); sem, é só para ver.
+export function bodyMap({ selected = null, uses = {}, now = Date.now(), suggested = null, marks = {}, repeats = new Set(), onPick = null, label }) {
+    const root = svg('svg', { viewBox: '0 0 240 192', class: `body-map${onPick ? ' body-map--pick' : ''}`, role: onPick ? 'group' : 'img', 'aria-label': label });
+    for (const [tag, attrs] of BODY) root.append(svg(tag, { ...attrs, class: 'body-map__body' }));
+    for (const site of SITES) {
+        const [x, y, w, hgt] = REGIONS[site];
+        const days = recentUse(site, uses, now);
+        const used = uses[site];
+        const cls = [
+            site === selected && 'is-selected', site === suggested && 'is-suggested',
+            days !== null && 'is-recent', marks[site] && 'is-marked', repeats.has(site) && 'is-repeat'
+        ].filter(Boolean).join(' ');
+        const usedText = used ? t('sites.usedAgo', { ago: ago(used, now) }) : t('sites.neverUsed');
+        const name = `${siteText(site)} — ${usedText}${site === suggested ? ` — ${t('sites.suggestedShort')}` : ''}`;
+        const g = svg('g', { class: `body-map__site ${cls}`, 'data-site': site },
+            svg('title', {}, name),
+            svg('rect', { x, y, width: w, height: hgt, rx: 4 }),
+            marks[site] ? svg('text', { x: x + w / 2, y: y + hgt / 2, 'dominant-baseline': 'central', 'text-anchor': 'middle' }, marks[site]) : null);
+        if (onPick) {
+            Object.entries({ role: 'button', tabindex: '0', 'aria-label': name, 'aria-pressed': String(site === selected) }).forEach(([k, v]) => g.setAttribute(k, v));
+            g.addEventListener('click', () => onPick(site));
+            g.addEventListener('keydown', e => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault();
+                onPick(site);
+            });
+        }
+        root.append(g);
+    }
+    const caption = (x, text) => svg('text', { x, y: 188, class: 'body-map__caption', 'text-anchor': 'middle' }, text);
+    const side = (x, text) => svg('text', { x, y: 122, class: 'body-map__side', 'text-anchor': 'middle' }, text);
+    root.append(caption(65, t('sites.front')), caption(175, t('sites.back')),
+        side(16, t('sites.rightLetter')), side(114, t('sites.leftLetter')), side(126, t('sites.leftLetter')), side(224, t('sites.rightLetter')));
+    return root;
+}
+
+// ---------- Dados ----------
+// Tudo o que o GlicoPage gravou nos últimos 14 dias (doses com local e registros à parte) e todas
+// as doses das últimas 24 h (as do xDrip, que podem estar sem local). O início arredondado na hora
+// deixa o cache do cliente valer; gravar pelo app esvazia o cache.
+function fetchHistory(c) {
+    const since = Math.floor((Date.now() - HISTORY_DAYS * DAY_MS) / HOUR_MS) * HOUR_MS;
+    return c.getJson(`/api/v1/treatments.json?find[enteredBy]=GlicoPage&find[created_at][$gte]=${isoParam(since)}&count=1000`);
+}
+const recentStart = now => Math.floor((now - DAY_MS) / HOUR_MS) * HOUR_MS;
+function fetchRecent(c, now) {
+    return c.getJson(`/api/v1/treatments.json?find[created_at][$gte]=${isoParam(recentStart(now))}&count=1000`);
+}
+
+async function loadSites(c) {
+    const now = Date.now();
+    const [history, last24] = await Promise.all([fetchHistory(c).catch(() => []), fetchRecent(c, now)]);
+    const linked = linkSites([...(Array.isArray(last24) ? last24 : []), ...(Array.isArray(history) ? history : [])]);
+    const uses = lastUse(linked, now, recentStart(now));
+    return { now, linked, uses, suggested: suggestNext(uses), pending: pendingDoses(linked, now), therapy: detectTherapy(Array.isArray(last24) ? last24 : []).kind };
+}
+
+const canWrite = async () => (await state.client?.allows('api:treatments:create')) !== false;
+
+// Grava o local de uma dose de outro app (registro à parte). Devolve null ou o motivo da falha.
+async function saveLink(dose, site) {
+    const res = await state.client.post('/api/v1/treatments', buildSiteLink(dose, site, `${siteNote(site)} (${doseText({ insulin: Number(dose.insulin), at: timeOf(dose) })})`));
+    return res.ok ? null : writeFailure(res);
+}
+
+// Avisa que um local foi gravado (o Careportal busca de novo)
+const changed = () => document.dispatchEvent(new CustomEvent('glicopage:sites'));
+const onSitesChanged = fn => document.addEventListener('glicopage:sites', fn);
+
+// Texto da escolha: o local e, se a região foi usada há pouco, o aviso de repetição
+function choiceText(site, uses, now) {
+    if (!site) return { text: t('sites.noChoice'), warn: '' };
+    const days = recentUse(site, uses, now);
+    return {
+        text: t('sites.chosen', { site: siteText(site) }),
+        warn: days === null ? '' : days === 0 ? t('sites.repeatToday') : t('sites.repeatDays', { count: days })
+    };
+}
+
+// ---------- Janela: dar o local a uma dose ----------
+let dialogDose = null;
+let dialogSite = null;
+let dialogData = null;
+
+function paintDialog() {
+    const { uses, now, suggested } = dialogData;
+    $('site-dialog-map')?.replaceChildren(bodyMap({
+        selected: dialogSite, uses, now, suggested, label: t('sites.mapLabel'),
+        onPick: site => { dialogSite = site; paintDialog(); $('site-dialog-map')?.querySelector(`[data-site="${site}"]`)?.focus(); }
+    }));
+    const choice = choiceText(dialogSite, uses, now);
+    setText('site-dialog-choice', choice.text);
+    setText('site-dialog-warn', choice.warn);
+    show('site-dialog-warn', Boolean(choice.warn));
+    $('site-dialog-save').disabled = !dialogSite;
+}
+
+function openSiteDialog(entry, data) {
+    const dialog = $('site-dialog');
+    if (!dialog || !entry) return;
+    dialogDose = entry;
+    dialogData = data;
+    dialogSite = null;
+    const by = entry.dose.enteredBy ? t('sites.doseBy', { app: entry.dose.enteredBy }) : '';
+    setText('site-dialog-dose', `${doseText(entry)}${by}`);
+    setText('site-dialog-suggest', data.suggested ? t('sites.suggested', { site: siteText(data.suggested) }) : '');
+    setText('site-dialog-error', '');
+    paintDialog();
+    dialog.showModal();
+}
+
+async function saveDialog() {
+    if (!dialogDose || !dialogSite || !state.client) return;
+    const btn = $('site-dialog-save');
+    btn.disabled = true;
+    try {
+        const reason = await saveLink(dialogDose.dose, dialogSite);
+        if (reason) throw new Error(reason);
+        $('site-dialog').close();
+        changed();
+    } catch (err) {
+        setText('site-dialog-error', t('sites.saveFailed', { reason: err.message }));
+        btn.disabled = false;
+    }
+}
+
+// Lista de doses sem local, cada uma um botão que abre a janela
+function pendingButtons(data, writable) {
+    return data.pending.map(entry => h('button', {
+        type: 'button', className: 'btn btn--sm site-pending__btn', disabled: !writable,
+        title: writable ? t('sites.pickFor') : t('careportal.readOnly'),
+        onclick: () => openSiteDialog(entry, data)
+    }, doseText(entry)));
+}
+
+// ---------- Careportal: "Locais de hoje", a escolha do local e as doses sem local ----------
+let pickSite = null;
+let pickData = null;
+let writable = true;
+let sitesOpen = false; // "mostrar" no card recolhido (bomba ou loop), até recarregar
+const careRuns = sequencer();
+
+export const pickedSite = () => pickSite;
+
+// O card "Locais de hoje": o mapa com a ordem do dia, a lista, a sugestão e as doses sem local
+function paintToday() {
+    const card = $('sites-card');
+    if (!card) return;
+    show(card, Boolean(state.client && pickData));
+    if (!state.client || !pickData) return;
+    const { now, linked, uses, suggested, pending, therapy } = pickData;
+    // Bomba ou loop pelos registros das últimas 24 h: o local de cada bolus quase nunca se registra
+    // (o rodízio é o da cânula), então o card vem recolhido, com "mostrar" para quem também usa caneta.
+    // Sem dose nas 24 h ou só com doses, fica aberto, como para canetas.
+    const pump = therapy === 'pump' || therapy === 'loop';
+    show('sites-pump', pump);
+    show('sites-body', !pump || sitesOpen);
+    if (pump) {
+        setText('sites-pump-text', therapy === 'loop' ? t('sites.loopCollapsed') : t('sites.pumpCollapsed'));
+        setText('sites-toggle', sitesOpen ? t('sites.hide') : t('sites.show'));
+        $('sites-toggle')?.setAttribute('aria-expanded', String(sitesOpen));
+    }
+    const today = todaySites(linked, state.clock.startOfDay(now), now);
+    const marks = {};
+    const repeats = new Set();
+    for (const [site, list] of Object.entries(today.bySite)) {
+        marks[site] = list.map(d => d.n).join('·');
+        if (list.length > 1) repeats.add(site);
+    }
+    $('sites-map')?.replaceChildren(bodyMap({ uses, now, suggested, marks, repeats, label: t('sites.todayMapLabel') }));
+    // A ordem do dia, em texto (o mapa sozinho não diz a hora nem a dose)
+    const rows = Object.entries(today.bySite).flatMap(([site, list]) => list.map(d => ({ ...d, site }))).sort((a, b) => a.n - b.n);
+    $('sites-list')?.replaceChildren(...rows.map(d => h('li', { className: repeats.has(d.site) ? 'tone-warn' : '' },
+        h('span', { className: 'sites-list__n' }, String(d.n)), ` ${doseText(d)} · ${siteText(d.site)}`,
+        repeats.has(d.site) ? ` (${t('sites.repeatMark', { count: today.bySite[d.site].length })})` : '')));
+    show('sites-list', rows.length > 0);
+    setText('sites-empty', today.doses === 0 ? t('sites.noDosesToday') : t('sites.noneToday'));
+    show('sites-empty', rows.length === 0);
+    setText('sites-suggest', suggested ? t('sites.suggested', { site: siteText(suggested) }) : '');
+    setText('sites-pending-title', t('sites.pending', { count: pending.length }));
+    $('sites-pending-list')?.replaceChildren(...pendingButtons(pickData, writable));
+    show('sites-pending', pending.length > 0);
+}
+
+// O mapa do formulário, para escolher o local da dose que vai ser lançada
+function paintPicker() {
+    const data = pickData ?? { uses: {}, now: Date.now(), suggested: null };
+    $('treat-site-map')?.replaceChildren(bodyMap({
+        selected: pickSite, uses: data.uses, now: data.now, suggested: data.suggested, label: t('sites.mapLabel'),
+        onPick: site => {
+            pickSite = pickSite === site ? null : site;
+            paintPicker();
+            $('treat-site-map')?.querySelector(`[data-site="${site}"]`)?.focus();
+        }
+    }));
+    const choice = choiceText(pickSite, data.uses, data.now);
+    setText('treat-site-choice', choice.text);
+    setText('treat-site-warn', choice.warn);
+    show('treat-site-warn', Boolean(choice.warn));
+    show('treat-site-clear', Boolean(pickSite));
+}
+
+export function clearPickedSite() {
+    pickSite = null;
+    paintPicker();
+}
+
+// Busca os locais e as doses sem local para a aba Careportal
+export async function loadCareSites() {
+    const c = state.client;
+    if (!c) return;
+    const id = careRuns.next();
+    let data;
+    let canSave;
+    try {
+        [data, canSave] = await Promise.all([loadSites(c), canWrite()]);
+    } catch (err) {
+        console.error('Locais (Careportal):', err);
+        return;
+    }
+    if (!careRuns.isCurrent(id) || c !== state.client) return;
+    pickData = data;
+    writable = canSave;
+    paintToday();
+    paintPicker();
+}
+
+// O campo do local só aparece quando há insulina no formulário
+function syncPickerVisibility() {
+    const insulin = $('treat-insulin')?.value.trim();
+    show('treat-site-field', Boolean(insulin));
+}
+
+export function initSites() {
+    $('site-dialog-cancel')?.addEventListener('click', () => $('site-dialog').close());
+    $('site-dialog-save')?.addEventListener('click', saveDialog);
+    $('treat-insulin')?.addEventListener('input', syncPickerVisibility);
+    $('treat-site-clear')?.addEventListener('click', clearPickedSite);
+    onSitesChanged(loadCareSites);
+    $('sites-toggle')?.addEventListener('click', () => {
+        sitesOpen = !sitesOpen;
+        paintToday();
+    });
+    syncPickerVisibility();
+    paintPicker();
+    onRedraw(() => { paintToday(); paintPicker(); });
+    onReset(() => {
+        careRuns.cancel();
+        pickData = null;
+        pickSite = null;
+        writable = true;
+        sitesOpen = false;
+        show('sites-card', false);
+        $('sites-map')?.replaceChildren();
+        $('sites-pending-list')?.replaceChildren();
+        if ($('site-dialog')?.open) $('site-dialog').close();
+        paintPicker();
+    });
+}
+
+export { changed as sitesChanged };

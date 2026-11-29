@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title data-i18n="cleanup.page.glicopage-limpeza-de-leituras">GlicoPage - Limpeza de leituras</title>
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <link rel="stylesheet" href="css/app.css">
+</head>
+<!-- Página sem link no app: apaga do Nightscout leituras do sensor sabidamente falsas
+     (compressão, sensor com defeito). Lógica em js/cleanup.js e js/ui/cleanupPage.js. -->
+<body data-standalone>
+    <script src="js/boot.js"></script>
+
+    <main class="page cleanup-main">
+        <div class="cleanup-head">
+            <div>
+                <h1 class="card__title" data-i18n="cleanup.page.limpeza-de-leituras-do">Limpeza de leituras do sensor</h1>
+                <p class="card__subtitle" data-i18n="cleanup.page.apaga-do-nightscout-leituras">Apaga do Nightscout leituras abaixo de um limite que você sabe que estavam erradas (compressão, sensor com defeito). A exclusão é definitiva e vale para tudo que lê o Nightscout.</p>
+            </div>
+            <a href="./" class="btn cleanup-back" data-i18n="cleanup.page.relatorio">← Relatório</a>
+        </div>
+
+        <section class="card">
+            <h2 class="card__title" data-i18n="cleanup.page.conexao">Conexão</h2>
+            <div class="row row--end mt">
+                <label class="field fill" for="clean-url"><span class="field__label" data-i18n="cleanup.page.endereco-do-nightscout">Endereço do Nightscout</span>
+                    <input type="url" id="clean-url" class="input" placeholder="https://meu-nightscout.exemplo.com" data-i18n-attr="placeholder:cleanup.clean-url.placeholder"></label>
+                <label class="field fill" for="clean-credential"><span class="field__label" data-i18n="cleanup.page.api-secret-ou-token">API secret ou token de administrador</span>
+                    <input type="password" id="clean-credential" class="input" autocomplete="off"></label>
+                <button id="clean-connect" type="button" class="btn" data-i18n="cleanup.clean-connect">Conectar</button>
+            </div>
+            <p class="hint mt" data-i18n="cleanup.page.apagar-leituras-exige-a">Apagar leituras exige a permissão <code data-i18n="cleanup.page.api-entries-delete" data-i18n-slot="code">api:entries:delete</code> (API secret ou token com papel admin). A credencial fica só nesta aba e não é salva.</p>
+            <p id="clean-conn-status" class="cleanup-status" role="status"></p>
+        </section>
+
+        <section id="clean-day-section" class="card hidden">
+            <h2 class="card__title" data-i18n="cleanup.clean-day-section.dia">Dia</h2>
+            <div class="row row--end mt">
+                <div class="field">
+                    <span class="field__label" data-i18n="cleanup.clean-day-section.data">Data</span>
+                    <div class="row cleanup-day">
+                        <button id="clean-prev" type="button" class="btn btn--sm" aria-label="Dia anterior" data-i18n-attr="aria-label:cleanup.clean-prev.aria-label">◀</button>
+                        <input type="date" id="clean-date" class="input">
+                        <button id="clean-next" type="button" class="btn btn--sm" aria-label="Dia seguinte" data-i18n-attr="aria-label:cleanup.clean-next.aria-label">▶</button>
+                    </div>
+                </div>
+                <label class="field" for="clean-threshold"><span class="field__label" data-i18n="cleanup.clean-day-section.limite">Limite (<span id="clean-unit" data-i18n="cleanup.clean-unit" data-i18n-slot="cleanUnit">mg/dL</span>)</span>
+                    <input type="number" id="clean-threshold" step="any" min="1" class="input cleanup-threshold"></label>
+                <button id="clean-load" type="button" class="btn" data-i18n="cleanup.clean-load">Carregar</button>
+            </div>
+            <p id="clean-tz" class="hint mt"></p>
+
+            <div class="custom-chart mt"><canvas id="clean-chart" role="img" aria-label="Leituras do dia" data-i18n-attr="aria-label:cleanup.clean-chart.aria-label"></canvas></div>
+            <p class="hint" data-i18n="cleanup.clean-day-section.clique-num-ponto-para">Clique num ponto para marcar ou desmarcar a leitura. Vermelho: marcada para apagar.</p>
+
+            <div class="section-title" data-i18n="cleanup.clean-day-section.episodios-abaixo-do-limite">Episódios abaixo do limite</div>
+            <p id="clean-summary" class="muted"></p>
+            <div id="clean-episodes" class="mt"></div>
+
+            <div class="cleanup-actions">
+                <button id="clean-delete" type="button" class="btn btn--danger" disabled data-i18n="cleanup.clean-delete">Apagar selecionadas (0)</button>
+                <p id="clean-feedback" class="cleanup-status" role="status"></p>
+            </div>
+            <p class="hint mt" data-i18n="cleanup.clean-day-section.antes-de-apagar-um">Antes de apagar, um arquivo JSON com as leituras é baixado (backup para reenviar com POST /api/v1/entries). Alguns uploaders (nightscout-connect, Share bridge, backfill do xDrip) podem reenviar leituras apagadas: recarregue o dia para conferir.</p>
+        </section>
+    </main>
+
+    <script src="vendor/chart.umd.min.js" defer></script>
+    <script type="module" src="js/ui/cleanupPage.js"></script>
+</body>
+</html>

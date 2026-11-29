@@ -1,0 +1,15 @@
+{
+  "tasks": {
+    "test": "deno test --allow-read tests/",
+    "lint": "deno lint",
+    "e2e": "deno run -A tools/e2e.js",
+    "validate": "deno run -A tools/validate.js",
+    "build": "./build.sh dist"
+  },
+  "lint": {
+    "include": ["app/js", "custom", "tests", "tools"],
+    "rules": {
+      "exclude": ["no-window", "no-window-prefix"]
+    }
+  }
+}

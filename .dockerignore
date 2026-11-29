@@ -1,0 +1,7 @@
+dist
+.git
+*.md
+tools
+.local
+.superpowers
+dist-engines
