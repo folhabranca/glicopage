@@ -4,6 +4,17 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
+## 0.008 — 29/11/2026
+
+A insulina de ação longa registrada pelo xDrip (Tresiba, Lantus e outras) passa a contar como basal, e não como bolus.
+
+### Insulina
+
+- **A insulina de ação longa registrada pelo xDrip não conta mais como bolus.** Antes, uma dose de Tresiba (ou Lantus, Toujeo, Levemir e outras) entrava como bolus rápido: na insulina ativa, na previsão, no gráfico, no "Último bolus" e no total de bolus. Agora ela é reconhecida pelo nome da insulina e tratada como basal da caneta:
+  - aparece na linha "Última basal" do Tempo real e nos registros do Diário;
+  - é a basal do dia no cartão de insulina; nos dias sem dose registrada, fica a basal do perfil;
+  - aparece na lista do Careportal, nos locais de aplicação e numa coluna própria da exportação.
+
 ## 0.007 — 29/11/2026
 
 Imagem pronta do container no GitHub, com os Nightscouts permitidos escolhidos na hora de subir.

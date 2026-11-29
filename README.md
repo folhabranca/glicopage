@@ -276,7 +276,8 @@ O cartão **"Insulina e Carboidratos"** mostra a dose diária registrada no Nigh
 - **Basal**: a **entregue**, calculada minuto a minuto no fuso do paciente.
   - Parte da basal programada no perfil, seguindo o histórico de perfis e as trocas de perfil ("Profile Switch": percentual, deslocamento de horário, duração; `profileJson` do AAPS).
   - Basais temporárias ("Temp Basal": absoluta ou percentual; duração 0 cancela) substituem a programada. "Suspend Pump" até "Resume Pump" conta como zero.
-  - Funciona com bomba com loop (AAPS, Loop, Trio, OpenAPS), bomba sem loop e **canetas**: nesse caso, programe a basal de ação longa no perfil do Nightscout.
+  - Funciona com bomba com loop (AAPS, Loop, Trio, OpenAPS), bomba sem loop e **canetas**: nesse caso, programe a basal de ação longa no perfil do Nightscout, ou registre as doses dela (veja abaixo).
+  - **Basal da caneta registrada:** no dia em que há uma dose de insulina de ação longa registrada, a basal do dia é a dose injetada; nos outros, continua a do perfil.
   - Sem basal no perfil e sem temporárias, a basal aparece como "não disponível" (nunca como zero).
 - **Bolus**: todos os lançamentos com insulina (refeição, correção, SMB, parte estendida do "Combo Bolus"). O SMB também aparece separado.
 - **Carboidratos**: soma e número de registros por dia, só quando existirem.
@@ -286,6 +287,25 @@ O cartão **"Insulina e Carboidratos"** mostra a dose diária registrada no Nigh
 - Enquanto o período carrega, um cartão no alto da aba mostra o que está sendo carregado e o percentual já baixado, e o relatório anterior fica apagado por baixo (o mesmo cartão do Diário).
 
 O cartão descreve o que foi registrado e **não sugere doses**.
+
+### Insulina de ação longa (basal da caneta)
+
+O xDrip registra a dose de cada caneta com o nome da insulina (`insulinInjections`), mas o Nightscout recebe tudo no mesmo campo `insulin`, como se fosse bolus. O GlicoPage separa pelo nome, assim que os tratamentos chegam (`normalizeTreatment`, em `treatment.js`; testes em `tests/basal_injection.test.js`):
+
+- **Reconhecidas como ação longa:** Tresiba (degludeca), Lantus, Toujeo, Basaglar, Semglee e Rezvoglar (glargina), Levemir (detemir), Awiqli (icodeca), Xultophy, Soliqua e NPH (Insulatard, Humulin N, Novolin N). O nome também pode vir no campo `insulinType`, de outros apps.
+- **Misturas com insulina rápida** (Ryzodeg, "70/30", Mix) continuam como bolus, porque não dá para separar as partes.
+- **A basal da caneta fica fora do bolus:**
+  - não conta na insulina ativa, na previsão, nas marcas de bolus dos gráficos nem no "Último bolus";
+  - não entra nas correções nem nos bolus das refeições.
+- **Onde ela aparece:**
+  - no Tempo real, na linha "Última basal" ("13 U de Tresiba · há 1 h");
+  - no Diário, como "Basal: 13 U de Tresiba" nos registros do dia;
+  - no cartão de insulina, como a basal do dia;
+  - na lista do Careportal, como "13 basal (Tresiba)";
+  - nos locais de aplicação, porque a dose também tem local;
+  - na exportação, na coluna "Basal da caneta (U)", com o nome registrado em "Insulina usada".
+- **Quando o registro tem as duas insulinas** (Fiasp e Lantus juntas), a rápida continua como bolus e só a de ação longa vira basal.
+- **No Nightscout, o registro não muda,** e o próprio Nightscout continua contando essa dose na insulina ativa dele. Por isso, com uma basal da caneta nas últimas 24 h, a insulina ativa "pelo Nightscout" é calculada pela página, com a mesma curva do Nightscout e só com a insulina rápida.
 
 ## Configurações do perfil
 

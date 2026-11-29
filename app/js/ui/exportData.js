@@ -9,7 +9,7 @@ import { csvFormat, csvText, readingRows, treatmentRows, dayRows, exportFileName
 
 const HEAD = {
     readings: [K('export.colDate'), K('export.colTime'), K('export.colUtc'), K('export.colMgdl'), K('export.colMmol')],
-    treatments: [K('export.colDate'), K('export.colTime'), K('export.colUtc'), K('export.colEvent'), K('export.colInsulin'), K('export.colCarbs'),
+    treatments: [K('export.colDate'), K('export.colTime'), K('export.colUtc'), K('export.colEvent'), K('export.colInsulin'), K('export.colBasalInjection'), K('export.colInsulinName'), K('export.colCarbs'),
         K('export.colProtein'), K('export.colFat'), K('export.colDuration'), K('export.colGlucose'), K('export.colUnits'), K('export.colSite'),
         K('export.colNotes'), K('export.colEnteredBy')],
     days: [K('export.colDate'), K('export.colReadings'), K('export.colMeanMgdl'), K('export.colMeanMmol'), K('export.colCv'), K('export.colVeryLow'),

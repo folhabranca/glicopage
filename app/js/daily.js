@@ -4,7 +4,7 @@
 import { summarize, cgmEvents, detectInterval, sensorCoverage } from './stats.js';
 import { num as toNumber, timeOf, isSmb } from './treatment.js';
 import { iobCurve, cobCurve, sensorCobCurve } from './today.js';
-import { dec } from './units.js';
+import { dec, decAuto } from './units.js';
 import { t } from './i18n.js';
 
 const MIN = 60 * 1000;
@@ -61,6 +61,14 @@ const EVENT_TEXT = {
 
 // Texto do evento para a lista, com a duração: "Exercício por 30 min"
 function eventText(tr) {
+    // basal da caneta (insulina de ação longa, separada do bolus em normalizeTreatment)
+    if (num(tr.basalInjection) > 0) {
+        const basal = tr.basalInsulin
+            ? t('event.basalInjectionNamed', { name: tr.basalInsulin, units: decAuto(num(tr.basalInjection)) })
+            : t('event.basalInjection', { units: decAuto(num(tr.basalInjection)) });
+        const other = EVENT_TEXT[tr.eventType]?.(tr)?.text;
+        return other ? `${other} · ${basal}` : basal;
+    }
     const e = EVENT_TEXT[tr.eventType]?.(tr);
     if (!e) return '';
     return e.minutes ? t('event.withMinutes', { text: e.text, min: e.minutes }) : e.text;
@@ -92,7 +100,7 @@ export function dedupeTreatments(treatments) {
     const out = [];
     const last = new Map();
     for (const { t, time } of list) {
-        const key = `${t.eventType || ''}|${num(t.insulin) ?? ''}|${num(t.carbs) ?? ''}|${t.isSMB === true}`;
+        const key = `${t.eventType || ''}|${num(t.insulin) ?? ''}|${num(t.carbs) ?? ''}|${num(t.basalInjection) ?? ''}|${t.isSMB === true}`;
         const previous = last.get(key);
         if (previous !== undefined && isFinite(time) && time - previous < MIN) continue;
         last.set(key, time);

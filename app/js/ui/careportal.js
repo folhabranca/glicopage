@@ -86,6 +86,13 @@ function renderTreatments(data) {
     // data-label: no celular, cada registro vira um bloco com o nome de cada valor (CSS); vazio, some
     const td = (cls, text, label) => h('td', { className: `${cls}${text === '--' ? ' is-empty' : ''}`, dataset: label ? { label } : undefined }, text);
     const amount = v => (v === null || v === undefined || v === '' ? '--' : plainNumber(v));
+    // insulina do registro: a rápida e, à parte, a basal da caneta ("13 basal (Tresiba)")
+    const insulinText = item => {
+        if (!(Number(item.basalInjection) > 0)) return amount(item.insulin);
+        const values = { units: amount(item.basalInjection), name: item.basalInsulin };
+        const basal = item.basalInsulin ? t('careportal.basalDoseNamed', values) : t('careportal.basalDose', values);
+        return Number(item.insulin) > 0 ? `${amount(item.insulin)} + ${basal}` : basal;
+    };
     body.replaceChildren(...data.map(item => {
         const when = timeOf(item);
         const notes = item.notes || '--';
@@ -103,7 +110,7 @@ function renderTreatments(data) {
             td('', isFinite(when) ? state.clock.dateTimeLabel(when) : '--'),
             td('strong', item.eventType || t('careportal.event')),
             // os mesmos nomes do cabeçalho da tabela
-            td('num', amount(item.insulin), t('ui.recent-card.insulina-u')),
+            td('num', insulinText(item), t('ui.recent-card.insulina-u')),
             td('num', amount(item.carbs), t('ui.recent-card.carb-g')),
             td('num', glucose, t('ui.recent-card.glicemia')),
             h('td', { className: `hint recent-notes${notes === '--' ? ' is-empty' : ''}`, title: notes }, notes),

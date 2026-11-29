@@ -8,6 +8,8 @@
 //  2. basal temporária ("Temp Basal") substitui a programada: `absolute`, senão `percent` sobre a
 //     programada (−50 = metade), senão `rate`; duration 0 cancela; uma nova encerra a anterior;
 //  3. "Suspend Pump" até o "Resume Pump" seguinte: taxa 0.
+// Canetas com a insulina de ação longa registrada (basalInjection, ex.: Tresiba pelo xDrip) e sem
+// temporárias: a basal do dia com dose registrada é a injetada (nos outros, a do perfil).
 // Sem basal no perfil e sem temporárias, a basal é null (não disponível) — nunca zero silencioso.
 //
 // Bolus: todo tratamento com `insulin` > 0; "Combo Bolus" usa `enteredinsulin` (inclui a parte
@@ -120,7 +122,7 @@ export function dailyInsulin({ treatments, profiles, startMs, endMs, clock, time
         const key = clock.dayKey(dayStart);
         const day = {
             key, label: clock.dayLabel(dayStart), shortLabel: clock.shortDayLabel(dayStart),
-            basal: 0, bolus: 0, smb: 0, carbs: 0, meals: 0, protein: 0, fat: 0,
+            basal: 0, basalInjected: 0, bolus: 0, smb: 0, carbs: 0, meals: 0, protein: 0, fat: 0,
             // basal programada e o que as temporárias (e suspensões) acrescentaram ou cortaram dela
             scheduled: 0, tempExtra: 0, tempCut: 0,
             partial: dayStart < startMs || next - 1 > endMs,
@@ -197,7 +199,17 @@ export function dailyInsulin({ treatments, profiles, startMs, endMs, clock, time
         }
         if (sampleEvery && (t - startMs) % sampleEvery === 0) timeline.push({ t, scheduled, rate: Math.max(0, rate), temp: Boolean(temp) && !suspended, suspended });
     }
-    const basalSource = hasTemp ? 'profile+temp' : anyScheduled ? 'profile' : null;
+    // basal por caneta: as doses de insulina de ação longa registradas (basalInjection, separada do
+    // bolus em normalizeTreatment). Com elas e sem basais temporárias, a basal do dia com dose
+    // registrada é a injetada; dia sem dose fica com a do perfil (ou sem basal, se o perfil não tem)
+    const injections = dedupe(items.filter(x => x.time >= startMs && num(x.t.basalInjection) > 0), x => num(x.t.basalInjection));
+    for (const x of injections) {
+        const day = dayOf(x.time);
+        if (day) day.basalInjected += num(x.t.basalInjection);
+    }
+    const byInjection = !hasTemp && injections.length > 0;
+    const profileSource = hasTemp ? 'profile+temp' : anyScheduled ? 'profile' : null;
+    const basalSource = byInjection ? (anyScheduled ? 'profile+injections' : 'injections') : profileSource;
 
     // ---------- bolus e carboidratos ----------
     const inPeriod = items.filter(x => x.time >= startMs);
@@ -228,13 +240,14 @@ export function dailyInsulin({ treatments, profiles, startMs, endMs, clock, time
             if (day) day[key] += num(x.t[key]);
         }
     }
-    for (const x of [...boluses, ...carbs, ...pumpEvents.filter(e => e.time >= startMs)]) {
+    for (const x of [...boluses, ...carbs, ...injections, ...pumpEvents.filter(e => e.time >= startMs)]) {
         const day = dayOf(x.time);
         if (day) day.hasRecords = true;
     }
 
     for (const d of days) {
-        if (basalSource === null) d.basal = null;
+        if (byInjection && d.basalInjected > 0) d.basal = d.basalInjected;
+        else if (profileSource === null) d.basal = null;
         if (!anyScheduled) d.scheduled = d.tempExtra = d.tempCut = null;
         d.total = d.basal === null ? null : d.basal + d.bolus;
         d.basalPct = d.total ? (d.basal / d.total) * 100 : null;
@@ -244,9 +257,10 @@ export function dailyInsulin({ treatments, profiles, startMs, endMs, clock, time
     const complete = days.filter(d => !d.partial && d.hasRecords);
     const withCarbs = days.filter(d => !d.partial && d.carbs > 0);
     const avg = (list, key) => (list.length ? list.reduce((a, d) => a + d[key], 0) / list.length : null);
+    const basalDays = complete.filter(d => d.basal !== null);
     const average = {
         days: complete.length,
-        basal: basalSource === null ? null : avg(complete, 'basal'),
+        basal: basalSource === null ? null : avg(basalDays, 'basal'),
         bolus: avg(complete, 'bolus'),
         smb: avg(complete, 'smb'),
         carbs: avg(withCarbs, 'carbs'),
@@ -265,8 +279,9 @@ export function dailyInsulin({ treatments, profiles, startMs, endMs, clock, time
         average,
         basalSource,
         hasInsulin: basalSource !== null || boluses.length > 0,
+        basalInjections: injections.length,
         hasCarbs: carbs.length > 0,
-        ...(sampleEvery ? { timeline: basalSource === null ? [] : timeline } : {})
+        ...(sampleEvery ? { timeline: profileSource === null ? [] : timeline } : {})
     };
 }
 
@@ -306,13 +321,13 @@ export function detectTherapy(treatments) {
     };
     for (const t of list) {
         const insulin = toNumber(t.insulin);
-        if (insulin > 0) doses++;
+        if (insulin > 0 || toNumber(t.basalInjection) > 0) doses++;
         if (PUMP_EVENTS.has(t.eventType) || (insulin > 0 && toNumber(t.duration) > 0)) pump++;
         if (typeof t.insulinInjections === 'string' && t.insulinInjections) {
             try {
                 for (const item of JSON.parse(t.insulinInjections)) addName(item?.insulin);
             } catch { /* texto que não é a lista do xDrip */ }
-        } else if (insulin > 0) addName(t.insulinType);
+        } else if (insulin > 0 || toNumber(t.basalInjection) > 0) addName(t.insulinType);
     }
     const insulins = [...names].sort((a, b) => b[1] - a[1]).map(([name]) => name);
     const kind = loop ? 'loop' : pump ? 'pump' : doses ? 'pens' : null;

@@ -460,6 +460,11 @@ function renderStatus([status, auth, entries, db, devices, props, profile, treat
         setText('today-carbs', t('unit.g', { v: Math.round(day.carbs) }));
         setText('today-insulin', t('unit.u', { v: dec(day.insulin, 1) }));
         setText('today-last-bolus', day.lastBolus ? t('today.lastBolus', { units: plainNumber(day.lastBolus.insulin), when: when(day.lastBolus.at) }) : t('today.none24h'));
+        show('today-last-basal-row', Boolean(day.lastBasal));
+        if (day.lastBasal) {
+            const values = { units: plainNumber(day.lastBasal.insulin), name: day.lastBasal.name, when: when(day.lastBasal.at) };
+            setText('today-last-basal', day.lastBasal.name ? t('today.lastBasalNamed', values) : t('today.lastBasal', values));
+        }
         setText('today-last-carbs', day.lastCarbs ? t('today.lastCarbs', { grams: plainNumber(day.lastCarbs.carbs), when: when(day.lastCarbs.at) }) : t('today.none24h'));
     }
 

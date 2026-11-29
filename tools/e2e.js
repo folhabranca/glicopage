@@ -195,7 +195,7 @@ async function tests(page) {
         exported.enabled && exported.open && exported.closed && exported.files.length === 3
         && /^glicopage-leituras-\d{4}-\d\d-\d\d_\d{4}-\d\d-\d\d\.csv$/.test(expR.name) && expR.bom && expR.head === 'Data;Hora;Data e hora (UTC);Glicose (mg/dL);Glicose (mmol/L)'
         && /^\d{4}-\d\d-\d\d;\d\d:\d\d;\d{4}-\d\d-\d\dT[\d:.]+Z;\d+;\d+(,\d)?$/.test(expR.first) && expR.rows > 1000
-        && /^glicopage-tratamentos-/.test(expT.name) && expT.head.startsWith('Data;Hora;Data e hora (UTC);Tipo;Insulina (U);Carboidratos (g)') && expT.rows > 10
+        && /^glicopage-tratamentos-/.test(expT.name) && expT.head.startsWith('Data;Hora;Data e hora (UTC);Tipo;Insulina (U);Basal da caneta (U);Insulina usada;Carboidratos (g)') && expT.rows > 10
         && /^glicopage-resumo-diario-/.test(expD.name) && expD.head.startsWith('Data;Leituras;Média (mg/dL)') && expD.rows >= 14,
         JSON.stringify(exported));
     const build = await page.eval(`const a = $('build-info').querySelector('a'); const res = await fetch(a.href);

@@ -12,7 +12,7 @@ import { isoParam, timeOf } from '../treatment.js';
 import { writeFailure } from '../api.js';
 import {
     SITES, linkSites, pendingDoses, lastUse, suggestNext, recentUse, todaySites, buildSiteLink,
-    HISTORY_DAYS, DAY_MS
+    HISTORY_DAYS, DAY_MS, doseUnits
 } from '../sites.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -114,7 +114,7 @@ const canWrite = async () => (await state.client?.allows('api:treatments:create'
 
 // Grava o local de uma dose de outro app (registro à parte). Devolve null ou o motivo da falha.
 async function saveLink(dose, site) {
-    const res = await state.client.post('/api/v1/treatments', buildSiteLink(dose, site, `${siteNote(site)} (${doseText({ insulin: Number(dose.insulin), at: timeOf(dose) })})`));
+    const res = await state.client.post('/api/v1/treatments', buildSiteLink(dose, site, `${siteNote(site)} (${doseText({ insulin: doseUnits(dose), at: timeOf(dose) })})`));
     return res.ok ? null : writeFailure(res);
 }
 

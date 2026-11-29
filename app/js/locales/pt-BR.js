@@ -364,6 +364,7 @@ export default {
     'ui.page-live.insulina': 'Insulina',
     'ui.page-live.ultimo-bolus': 'Último bolus',
     'ui.page-live.ultimo-carbo': 'Último carbo.',
+    'ui.page-live.ultima-basal': 'Última basal',
     'ui.page-live.desde-00-00-de': 'Desde 00:00 de hoje; "no alvo" usa a faixa-alvo do perfil de metas. Bolus e carboidratos: o último das últimas 24 horas (sem os microbolus automáticos do loop).',
     'ui.page-live.perfil-ativo': 'Perfil ativo',
     'ui.page-live.acao-da-insulina-dia': 'Ação da insulina (DIA)',
@@ -492,6 +493,8 @@ export default {
 
     // daily.js: eventos do dia, resumo da insulina e anexo da impressão
     'event.note': 'Anotação',
+    'event.basalInjectionNamed': 'Basal: {units} U de {name}',
+    'event.basalInjection': 'Basal: {units} U',
     'event.announcement': 'Aviso',
     'event.question': 'Pergunta',
     'event.exercise': 'Exercício',
@@ -679,6 +682,8 @@ export default {
     'unit.gPerDay': '{v} g/dia',
     'insulinCard.sourceTemp': 'Basal: programada no perfil, substituída pelas basais temporárias e suspensões registradas (loop ou lançamento manual).',
     'insulinCard.sourceProfile': 'Basal: a programada no perfil do Nightscout (bomba sem loop ou canetas), com as trocas de perfil registradas.',
+    'insulinCard.sourceInjections': 'Basal: as doses de insulina de ação longa registradas (Tresiba, Lantus, Toujeo, Levemir e outras, pelo nome que o xDrip envia). Dia sem dose de basal registrada fica sem basal e fora da média dela.',
+    'insulinCard.sourceProfileInjections': 'Basal: as doses de insulina de ação longa registradas (Tresiba, Lantus, Toujeo, Levemir e outras, pelo nome que o xDrip envia); nos dias sem dose registrada, a programada no perfil do Nightscout.',
     'insulinCard.sourceNone': 'Basal não disponível: o perfil do Nightscout não tem programação de basal e não há basais temporárias. Os totais mostram só o bolus.',
     'insulinCard.totalDaily': 'Dose diária total',
     'insulinCard.averageOf': { one: 'média de {count} dia completo com registros', other: 'média de {count} dias completos com registros' },
@@ -764,6 +769,8 @@ export default {
     'careportal.event': 'Evento',
     'careportal.confirmDelete': 'Excluir este registro do Nightscout? Não dá para desfazer.',
     'careportal.deleted': '✓ Registro excluído.',
+    'careportal.basalDoseNamed': '{units} basal ({name})',
+    'careportal.basalDose': '{units} basal',
     'careportal.deleteFailed': 'Não foi excluído: {reason}',
     'careportal.insulinPositive': 'A insulina precisa ser maior que zero.',
     'careportal.carbsPositive': 'Os carboidratos precisam ser maiores que zero.',
@@ -1081,6 +1088,8 @@ export default {
     'today.when': '{ago} ({time})',
     'today.lastBolus': '{units} U · {when}',
     'today.lastCarbs': '{grams} g · {when}',
+    'today.lastBasalNamed': '{units} U de {name} · {when}',
+    'today.lastBasal': '{units} U · {when}',
     'today.none24h': 'nenhum em 24 h',
 
     // ui/status.js: histórico do dia
@@ -1720,6 +1729,8 @@ export default {
     'export.colMmol': 'Glicose (mmol/L)',
     'export.colEvent': 'Tipo',
     'export.colInsulin': 'Insulina (U)',
+    'export.colInsulinName': 'Insulina usada',
+    'export.colBasalInjection': 'Basal da caneta (U)',
     'export.colCarbs': 'Carboidratos (g)',
     'export.colProtein': 'Proteína (g)',
     'export.colFat': 'Gordura (g)',

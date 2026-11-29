@@ -54,11 +54,11 @@ Deno.test('exportar: tratamentos só do período, em ordem, com os campos do Nig
     assert.equal(rows.length, 4);
     assert.deepEqual(rows.slice(1).map(r => r[3]), ['BG Check', 'Temp Basal', 'Meal Bolus']);
     assert.deepEqual(rows[1].slice(0, 2), ['2026-11-01', '02:00']);
-    assert.deepEqual(rows[1].slice(9, 11), ['95', 'mg/dl']);
-    assert.equal(rows[2][8], '30');
+    assert.deepEqual(rows[1].slice(11, 13), ['95', 'mg/dl']);
+    assert.equal(rows[2][10], '30');
     const meal = rows[3];
-    assert.deepEqual(meal.slice(4, 6), ['4,5', '40']);
-    assert.deepEqual(meal.slice(11), ['abd-ll', 'almoço; arroz', 'GlicoPage']);
+    assert.deepEqual(meal.slice(4, 8), ['4,5', '', '', '40']);
+    assert.deepEqual(meal.slice(13), ['abd-ll', 'almoço; arroz', 'GlicoPage']);
     // vazios onde não há valor
     assert.equal(rows[1][4], '');
 });

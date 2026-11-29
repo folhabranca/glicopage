@@ -10,6 +10,7 @@
 //    por isso a interface avisa e recomenda usar token.
 import { LIMITS } from './config.js';
 import { t } from './i18n.js';
+import { normalizeTreatments } from './treatment.js';
 
 // Motivo de uma resposta de erro do Nightscout ao gravar ou apagar (Careportal, local de aplicação)
 export const writeFailure = res => (res.status === 401 || res.status === 403 ? t('careportal.denied') : t('careportal.httpStatus', { status: res.status }));
@@ -255,9 +256,11 @@ export function createClient({ baseUrl, credential = '', fetchImpl = globalThis.
 
     // Busca JSON lançando erro amigável em falha HTTP
     const DENIED = new Set([401, 403]);
+    const TREATMENTS = /^\/api\/v1\/treatments(\.json)?(\?|$)/;
     async function getJson(path, options) {
         const res = await request(path, options);
-        if (res.ok) return res.json();
+        // tratamentos: a insulina de ação longa sai do bolus (normalizeTreatment), num lugar só
+        if (res.ok) return TREATMENTS.test(path) ? normalizeTreatments(await res.json()) : res.json();
         const denied = mode === 'none' ? t('api.needsAuth') : t('api.denied');
         throw new ApiError(DENIED.has(res.status) ? denied : t('api.httpError', { status: res.status }), res.status);
     }

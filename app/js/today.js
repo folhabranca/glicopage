@@ -15,9 +15,12 @@ export function todaySummary(list, dayStart, now = Date.now()) {
     let count = 0;
     let lastBolus = null;
     let lastCarbs = null;
+    let lastBasal = null;
     for (const t of list || []) {
         const when = timeOf(t);
         if (!isFinite(when) || when > now) continue;
+        // a basal da caneta (uma vez por dia): a mais nova de tudo o que veio (a busca cobre mais de 24 h)
+        if (num(t.basalInjection) > 0 && (!lastBasal || when > lastBasal.at)) lastBasal = { insulin: num(t.basalInjection), name: t.basalInsulin || '', at: when };
         if (when >= dayStart) {
             carbs += num(t.carbs);
             insulin += num(t.insulin);
@@ -27,7 +30,7 @@ export function todaySummary(list, dayStart, now = Date.now()) {
         if (num(t.insulin) > 0 && !isSmb(t) && (!lastBolus || when > lastBolus.at)) lastBolus = { insulin: num(t.insulin), at: when };
         if (num(t.carbs) > 0 && (!lastCarbs || when > lastCarbs.at)) lastCarbs = { carbs: num(t.carbs), at: when };
     }
-    return { carbs, insulin: Math.round(insulin * 100) / 100, count, lastBolus, lastCarbs };
+    return { carbs, insulin: Math.round(insulin * 100) / 100, count, lastBolus, lastCarbs, lastBasal };
 }
 
 // "há 35 min", "há 1 h 20 min"
@@ -136,7 +139,10 @@ export function insulinOnBoard({ fromServer, deviceStatus, treatments, dia, curv
         return loop !== null ? { iob: Math.round(loop * 1000) / 1000, source: 'loop' } : { iob: null, source: null, unchosen: true };
     }
     const own = peakOf(curve, peak);
-    if (!own && fromServer !== null && fromServer !== undefined) return { iob: fromServer, source: 'nightscout' };
+    // o Nightscout conta a basal da caneta (Tresiba...) como bolus na IOB dele: com uma dose dela nas
+    // últimas 24 h, a página faz a mesma conta do Nightscout, só com a insulina rápida
+    const penBasal = Array.isArray(treatments) && treatments.some(t => num(t.basalInjection) > 0 && now - timeOf(t) < DAY_MS);
+    if (!own && !penBasal && fromServer !== null && fromServer !== undefined) return { iob: fromServer, source: 'nightscout' };
     const loop = loopIob(deviceStatus, now);
     if (loop !== null) return { iob: Math.round(loop * 1000) / 1000, source: 'loop' };
     const hours = effectiveDia(dia, own);

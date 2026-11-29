@@ -363,6 +363,7 @@ export default {
     'ui.page-live.insulina': 'Insulin',
     'ui.page-live.ultimo-bolus': 'Last bolus',
     'ui.page-live.ultimo-carbo': 'Last carbs',
+    'ui.page-live.ultima-basal': 'Last basal',
     'ui.page-live.desde-00-00-de': 'Since 00:00 today; "in range" uses the target range of the target profile. Bolus and carbs: the latest within the last 24 hours (excluding automatic loop microboluses).',
     'ui.page-live.perfil-ativo': 'Active profile',
     'ui.page-live.acao-da-insulina-dia': 'Insulin action (DIA)',
@@ -491,6 +492,8 @@ export default {
 
     // daily.js: events of the day, insulin summary and print annex
     'event.note': 'Note',
+    'event.basalInjectionNamed': 'Basal: {units} U of {name}',
+    'event.basalInjection': 'Basal: {units} U',
     'event.announcement': 'Announcement',
     'event.question': 'Question',
     'event.exercise': 'Exercise',
@@ -678,6 +681,8 @@ export default {
     'unit.gPerDay': '{v} g/day',
     'insulinCard.sourceTemp': 'Basal: scheduled in the profile, replaced by the recorded temp basals and suspensions (loop or manual entry).',
     'insulinCard.sourceProfile': 'Basal: the one scheduled in the Nightscout profile (pump without loop, or pens), with the recorded profile switches.',
+    'insulinCard.sourceInjections': 'Basal: the long-acting insulin doses logged (Tresiba, Lantus, Toujeo, Levemir and others, by the name xDrip sends). A day with no basal dose logged has no basal and is left out of its average.',
+    'insulinCard.sourceProfileInjections': 'Basal: the long-acting insulin doses logged (Tresiba, Lantus, Toujeo, Levemir and others, by the name xDrip sends); on days with no dose logged, the one programmed in the Nightscout profile.',
     'insulinCard.sourceNone': 'Basal not available: the Nightscout profile has no basal schedule and there are no temp basals. The totals show bolus only.',
     'insulinCard.totalDaily': 'Total daily dose',
     'insulinCard.averageOf': { one: 'average of {count} complete day with records', other: 'average of {count} complete days with records' },
@@ -763,6 +768,8 @@ export default {
     'careportal.event': 'Event',
     'careportal.confirmDelete': 'Delete this record from Nightscout? This cannot be undone.',
     'careportal.deleted': '✓ Record deleted.',
+    'careportal.basalDoseNamed': '{units} basal ({name})',
+    'careportal.basalDose': '{units} basal',
     'careportal.deleteFailed': 'Not deleted: {reason}',
     'careportal.insulinPositive': 'Insulin must be greater than zero.',
     'careportal.carbsPositive': 'Carbs must be greater than zero.',
@@ -1080,6 +1087,8 @@ export default {
     'today.when': '{ago} ({time})',
     'today.lastBolus': '{units} U · {when}',
     'today.lastCarbs': '{grams} g · {when}',
+    'today.lastBasalNamed': '{units} U of {name} · {when}',
+    'today.lastBasal': '{units} U · {when}',
     'today.none24h': 'none in 24 h',
 
     // ui/status.js: history of the day
@@ -1719,6 +1728,8 @@ export default {
     'export.colMmol': 'Glucose (mmol/L)',
     'export.colEvent': 'Type',
     'export.colInsulin': 'Insulin (U)',
+    'export.colInsulinName': 'Insulin used',
+    'export.colBasalInjection': 'Pen basal (U)',
     'export.colCarbs': 'Carbs (g)',
     'export.colProtein': 'Protein (g)',
     'export.colFat': 'Fat (g)',

@@ -9,6 +9,8 @@ import { stat, stats, table, td } from './blocks.js';
 
 const SOURCE_TEXT = {
     'profile+temp': K('insulinCard.sourceTemp'),
+    injections: K('insulinCard.sourceInjections'),
+    'profile+injections': K('insulinCard.sourceProfileInjections'),
     profile: K('insulinCard.sourceProfile'),
     none: K('insulinCard.sourceNone')
 };

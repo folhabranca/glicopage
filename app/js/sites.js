@@ -25,8 +25,12 @@ const PENDING_MS = DAY_MS;
 // Dose e registro à parte casam pela hora quando o identificador não bate (xDrip reenviou a dose)
 const SAME_TIME_MS = 60 * 1000;
 
-// Dose de insulina aplicada pela pessoa: com insulina, sem os microbolus automáticos do loop
-export const isDose = t => num(t?.insulin) > 0 && !isSmb(t) && t.eventType !== 'Temp Basal' && isFinite(timeOf(t));
+// Unidades aplicadas numa dose: a rápida e a de ação longa (basalInjection), que também tem local
+export const doseUnits = t => num(t?.insulin) + num(t?.basalInjection);
+
+// Dose de insulina aplicada pela pessoa: com insulina (rápida ou basal da caneta), sem os microbolus
+// automáticos do loop
+export const isDose = t => doseUnits(t) > 0 && !isSmb(t) && t.eventType !== 'Temp Basal' && isFinite(timeOf(t));
 
 // Registro à parte do GlicoPage que dá o local de uma dose de outro app
 export const isSiteLink = t => t?.eventType === 'Note' && isSite(t[SITE_FIELD]) && Boolean(t.siteFor || t.siteForTime);
@@ -64,10 +68,10 @@ export function linkSites(treatments) {
     const doses = [];
     for (const t of list) {
         if (!isDose(t)) continue;
-        const key = t._id ?? `${timeOf(t)}:${t.insulin}`;
+        const key = t._id ?? `${timeOf(t)}:${doseUnits(t)}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        doses.push({ dose: t, at: timeOf(t), insulin: num(t.insulin), site: isSite(t[SITE_FIELD]) ? t[SITE_FIELD] : null, own: isSite(t[SITE_FIELD]) });
+        doses.push({ dose: t, at: timeOf(t), insulin: doseUnits(t), site: isSite(t[SITE_FIELD]) ? t[SITE_FIELD] : null, own: isSite(t[SITE_FIELD]) });
     }
     doses.sort((a, b) => a.at - b.at);
     // a mesma dose enviada por dois uploaders (outro _id, mesma insulina, mesma hora): uma só

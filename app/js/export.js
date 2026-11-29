@@ -50,6 +50,7 @@ export function readingRows(readings, clock, format, head) {
 }
 
 // Tratamentos do período, em ordem de tempo. Só os campos que o Nightscout usa para tratamentos;
+// a insulina rápida e a basal da caneta em colunas separadas (normalizeTreatment), com o nome registrado;
 // anotações e quem registrou vão como texto
 export function treatmentRows(treatments, { startMs, endMs }, clock, format, head) {
     const list = (Array.isArray(treatments) ? treatments : [])
@@ -59,7 +60,7 @@ export function treatmentRows(treatments, { startMs, endMs }, clock, format, hea
     const amount = (v, digits) => (num(v, null) === null || num(v, null) === 0 ? '' : csvNumber(num(v, null), digits, format));
     return [head, ...list.map(({ t, at }) => [
         localDate(clock, at), localTime(clock, at), new Date(at).toISOString(), t.eventType || '',
-        amount(t.insulin, 2), amount(t.carbs, 1), amount(t.protein, 1), amount(t.fat, 1), amount(t.duration, 0),
+        amount(t.insulin, 2), amount(t.basalInjection, 2), t.insulinName || '', amount(t.carbs, 1), amount(t.protein, 1), amount(t.fat, 1), amount(t.duration, 0),
         t.glucose !== undefined && t.glucose !== null && t.glucose !== '' ? csvNumber(t.glucose, 1, format) : '', t.units || '',
         t.injectionSite || '', t.notes || '', t.enteredBy || ''
     ])];
