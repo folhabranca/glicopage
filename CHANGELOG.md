@@ -4,11 +4,15 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
-## Próxima versão
+## 0.007 — 29/11/2026
+
+Imagem pronta do container no GitHub, com os Nightscouts permitidos escolhidos na hora de subir.
 
 ### Publicação
 
 - Capturas de tela no README (Tempo real, Relatório, Diário e celular), sempre com o Nightscout simulado, geradas por `tools/screenshots.js`.
+- Container: `NS_ORIGINS` passa a ser uma variável de ambiente lida quando o container sobe (no `.env`, como o `DOMAIN`), e não mais um build arg. A mesma imagem serve para qualquer Nightscout; um valor com algo além de endereços impede o container de subir.
+- Imagem pronta no GitHub Container Registry (`ghcr.io/folhabranca/glicopage`, amd64 e arm64), publicada pelo workflow `release.yml` a cada tag de versão; o `compose.yml` passa a apontar para ela (`docker compose pull`), e `--build` continua montando a partir do código.
 
 ## 0.006 — 29/11/2026
 

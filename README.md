@@ -454,12 +454,10 @@ Em qualquer um deles:
 
 - **HTTPS é obrigatório:** o navegador bloqueia chamadas de uma página `http` para um Nightscout em `https`, e o cálculo do hash do API secret (Web Crypto) só funciona em HTTPS.
 - **Libere o endereço da página no CORS do Nightscout** (`CORS_ALLOW_ORIGIN=https://sua-pagina`, ou `cors` em `ENABLE`).
-- **Restrinja a quais Nightscouts a página pode se conectar (recomendado).** Por padrão, a Content-Security-Policy permite conexão com qualquer site HTTPS (`connect-src https:`). Informando os seus Nightscouts em `NS_ORIGINS`, nem um script injetado consegue mandar dados para outro lugar. No Cloudflare, é a variável de ambiente do `tools/pages-build.sh`; no container, o build arg do `compose.yml`. Sem ela, os dois builds avisam no terminal. Numa página pública, em que cada pessoa usa o próprio Nightscout (como a oficial), deixar aberto é o esperado:
+- **Restrinja a quais Nightscouts a página pode se conectar (recomendado).** Por padrão, a Content-Security-Policy permite conexão com qualquer site HTTPS (`connect-src https:`). Informando os seus Nightscouts em `NS_ORIGINS`, nem um script injetado consegue mandar dados para outro lugar. No Cloudflare, é a variável de ambiente do `tools/pages-build.sh`, lida no build; no container, a variável do `.env`, lida quando ele sobe. Sem ela, o build da Cloudflare e o log do container avisam. Numa página pública, em que cada pessoa usa o próprio Nightscout (como a oficial), deixar aberto é o esperado:
 
-```yaml
-    build:
-      args:
-        NS_ORIGINS: "https://meu-ns.exemplo.com https://ns-da-familia.exemplo.com"
+```bash
+NS_ORIGINS="https://meu-ns.exemplo.com https://ns-da-familia.exemplo.com"
 ```
 
 ### Cloudflare Workers
@@ -500,22 +498,33 @@ O Let's Encrypt só emite o certificado depois de conferir que o domínio leva a
    - `80/tcp`: o Let's Encrypt confere o domínio por ela (desafio HTTP-01), e o Caddy redireciona quem chegar por `http` para `https`;
    - `443/tcp`: HTTPS (HTTP/1.1 e HTTP/2);
    - `443/udp`: HTTP/3. Sem ela a página funciona, só que em HTTP/2.
-4. **Informe o nome ao container** num arquivo `.env` ao lado do `compose.yml`:
+4. **Informe o nome e os seus Nightscouts ao container** num arquivo `.env` ao lado do `compose.yml`. `NS_ORIGINS` leva os endereços dos Nightscouts, separados por espaço; sem ele, a página pode se conectar a qualquer site HTTPS, e o log do container avisa:
 
    ```bash
    echo 'DOMAIN=glicopage.seudominio.com.br' > .env
+   echo 'NS_ORIGINS=https://meu-ns.exemplo.com' >> .env
    ```
 
-5. Suba:
+5. Suba. Há dois jeitos, e os dois usam o mesmo `compose.yml` e o mesmo `.env`:
 
-   ```bash
-   docker compose up -d --build
-   docker compose logs -f
-   ```
+   - **Com a imagem pronta** do GitHub (`ghcr.io/folhabranca/glicopage`, para amd64 e arm64), sem baixar o código, só o `compose.yml`:
+
+     ```bash
+     docker compose pull
+     docker compose up -d
+     docker compose logs -f
+     ```
+
+   - **Montando a imagem aqui**, a partir do código (por exemplo, com mudanças suas):
+
+     ```bash
+     docker compose up -d --build
+     docker compose logs -f
+     ```
 
    O build roda os testes antes. Se algum falhar, a imagem não é gerada. No log, procure `certificate obtained successfully`: o certificado sai em poucos segundos. Depois disso, o Caddy renova sozinho, uns 30 dias antes de vencer.
 
-O domínio é lido quando o container sobe, não no build. Para trocar de nome, mude o `.env` e rode `docker compose up -d`.
+O domínio e o `NS_ORIGINS` são lidos quando o container sobe, não no build: a mesma imagem serve para qualquer domínio e qualquer Nightscout. Para trocar, mude o `.env` e rode `docker compose up -d`. Um `NS_ORIGINS` com algo além de endereços (aspas, chaves, `;`) impede o container de subir, com a mensagem no log.
 
 Os certificados ficam no volume `caddy_data`. Não apague esse volume: sem ele, cada recriação do container pede um certificado novo, e o Let's Encrypt limita quantos certificados um mesmo nome pode receber por semana.
 
@@ -623,11 +632,22 @@ tools/pages-build.sh      build.sh + _headers e 404.html, para publicar na Cloud
 wrangler.jsonc            publica dist/ no Cloudflare Workers (workers.dev da conta; domínio próprio opcional)
 deno.json                 tarefas (test, lint, build, e2e, validate) e regras do lint
 Dockerfile, Caddyfile, compose.yml         container com HTTPS automático; o Caddyfile também é a fonte dos cabeçalhos de segurança
+entrypoint.sh             entrada do container: confere o NS_ORIGINS e sobe o Caddy
+.github/workflows/        release.yml: publica a imagem no ghcr.io a cada tag de versão
 ```
 
 ### Versões
 
-O número da versão fica no arquivo `VERSION` (ex.: `0.001`) e aparece no rodapé junto com a data do build, a licença e o código-fonte ("Versão 0.001 · 28/11/2026 07:27 · Licença AGPL-3.0 · Código-fonte"). "Licença" abre o texto dela (`LICENSE.txt`, copiado pelo `build.sh`), e "Código-fonte" abre o repositório (`SOURCE_URL`, em `config.js`). Para uma versão nova: troque o número em `VERSION`, descreva as mudanças no topo do [CHANGELOG.md](CHANGELOG.md) e publique. A página aberta percebe o build novo pela data do build, independentemente do número.
+O número da versão fica no arquivo `VERSION` (ex.: `0.001`) e aparece no rodapé junto com a data do build, a licença e o código-fonte ("Versão 0.001 · 28/11/2026 07:27 · Licença AGPL-3.0 · Código-fonte"). "Licença" abre o texto dela (`LICENSE.txt`, copiado pelo `build.sh`), e "Código-fonte" abre o repositório (`SOURCE_URL`, em `config.js`). Para uma versão nova: troque o número em `VERSION`, descreva as mudanças no topo do [CHANGELOG.md](CHANGELOG.md), faça o commit e crie a tag da versão:
+
+```bash
+git tag v0.007
+git push origin main v0.007
+```
+
+A tag dispara o workflow `.github/workflows/release.yml`, que monta a imagem do container (rodando os testes), para amd64 e arm64, e publica em `ghcr.io/folhabranca/glicopage` como `0.007` e `latest`. A tag tem de ser o `VERSION` com um `v` na frente; se não conferir, nada é publicado. O andamento aparece na aba *Actions* do repositório. Na primeira publicação, o pacote nasce privado: torne-o público uma vez em *Packages → glicopage → Package settings → Change visibility*. O site na Cloudflare continua sendo publicado à parte, com o `wrangler deploy`.
+
+A página aberta percebe o build novo pela data do build, independentemente do número.
 
 ### Testes de ponta a ponta
 

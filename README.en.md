@@ -92,14 +92,22 @@ Caddy gets and renews the Let's Encrypt certificate by itself, and serves HTTP/1
 1. **Pick the page's name**, for example `glicopage.example.com`.
 2. **Create the DNS record** for that name pointing to the server's public IP (`A`, plus `AAAA` if the server has IPv6). On Cloudflare, set it to *DNS only* (grey cloud).
 3. **Open the ports** in the firewall (and forward them on your router, for a home server): `80/tcp` (Let's Encrypt checks the domain through it), `443/tcp` (HTTPS) and `443/udp` (HTTP/3, optional).
-4. **Restrict the Nightscout sites (recommended):** in `compose.yml`, under `build.args`, set `NS_ORIGINS` to your Nightscout addresses, separated by spaces, for example `NS_ORIGINS: "https://my-ns.example.com"`. The default `"https:"` allows any HTTPS site, and the build prints a warning.
-5. **Set the name** in a `.env` file next to `compose.yml`:
+4. **Set the name and your Nightscout sites** in a `.env` file next to `compose.yml`. `NS_ORIGINS` takes your Nightscout addresses, separated by spaces (recommended). Without it, the page can connect to any HTTPS site, and the container log prints a warning:
 
    ```bash
    echo 'DOMAIN=glicopage.example.com' > .env
+   echo 'NS_ORIGINS=https://my-ns.example.com' >> .env
    ```
 
-6. **Start it:**
+5. **Start it**, either with the ready-made image from GitHub (`ghcr.io/folhabranca/glicopage`, for amd64 and arm64), which only needs `compose.yml`:
+
+   ```bash
+   docker compose pull
+   docker compose up -d
+   docker compose logs -f
+   ```
+
+   or by building the image yourself from the code:
 
    ```bash
    docker compose up -d --build
@@ -108,7 +116,7 @@ Caddy gets and renews the Let's Encrypt certificate by itself, and serves HTTP/1
 
    The build runs the unit tests first; if any fails, no image is built. In the log, look for `certificate obtained successfully`.
 
-To build the image without starting it, use `docker compose build`. The domain is read when the container starts, not at build time: to change it, edit `.env` and run `docker compose up -d`. Certificates are kept in the `caddy_data` volume. Don't delete it, or each new container asks for a new certificate, and Let's Encrypt limits how many a name can get per week.
+To build the image without starting it, use `docker compose build`. The domain and `NS_ORIGINS` are read when the container starts, not at build time, so the same image works for any domain and any Nightscout: to change them, edit `.env` and run `docker compose up -d`. An `NS_ORIGINS` with anything other than addresses (quotes, braces, `;`) stops the container from starting, with the reason in the log. Certificates are kept in the `caddy_data` volume. Don't delete it, or each new container asks for a new certificate, and Let's Encrypt limits how many a name can get per week.
 
 To try it on your own machine without a domain, use `DOMAIN=localhost`. Caddy then uses its own internal CA, which browsers don't trust; it's good enough to check the headers with `curl -k`.
 
@@ -123,7 +131,7 @@ deno task build    # build the site into dist/
 deno task e2e      # end-to-end tests (headless Chromium and a mock Nightscout)
 ```
 
-Changes per version are listed in [CHANGELOG.md](CHANGELOG.md) (in Portuguese).
+Changes per version are listed in [CHANGELOG.md](CHANGELOG.md) (in Portuguese). Pushing a version tag (`v` + the number in `VERSION`, for example `v0.007`) runs `.github/workflows/release.yml`, which builds the container image (running the tests) and publishes it to `ghcr.io`.
 
 ## License
 

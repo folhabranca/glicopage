@@ -2,11 +2,8 @@ services:
   glicopage:
     build:
       context: .
-      args:
-        # Restrinja aos seus Nightscouts (recomendado), separados por espaço:
-        # NS_ORIGINS: "https://meu-ns.exemplo.com"
-        NS_ORIGINS: "https:"
-    image: glicopage:latest
+    # A imagem pronta do GitHub (docker compose pull). Com --build, monta aqui a partir do código.
+    image: ghcr.io/folhabranca/glicopage:latest
     container_name: glicopage
     restart: unless-stopped
     environment:
@@ -14,6 +11,9 @@ services:
       # precisam chegar aqui: é por elas que o Let's Encrypt confere o domínio antes de emitir o
       # certificado. Ponha DOMAIN=glicopage.seudominio.com.br num arquivo .env ao lado deste.
       DOMAIN: "${DOMAIN:?defina DOMAIN no arquivo .env, por exemplo DOMAIN=glicopage.seudominio.com.br}"
+      # Os Nightscouts a que a página pode se conectar, separados por espaço (recomendado). Ponha no
+      # .env, por exemplo NS_ORIGINS=https://meu-ns.exemplo.com. Sem ele, vale qualquer site HTTPS.
+      NS_ORIGINS: "${NS_ORIGINS:-https:}"
     ports:
       - "80:80"         # desafio do Let's Encrypt e redirecionamento para HTTPS
       - "443:443"       # HTTPS (HTTP/1.1 e HTTP/2)

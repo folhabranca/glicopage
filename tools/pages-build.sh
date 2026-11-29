@@ -5,7 +5,7 @@
 # que não existe (o container devolve 404).
 #
 # uso: NS_ORIGINS="https://meu-ns.exemplo.com" sh tools/pages-build.sh [saída, padrão dist]
-# NS_ORIGINS é o mesmo build arg do Dockerfile (CSP connect-src); padrão "https:" = qualquer HTTPS.
+# NS_ORIGINS é a mesma variável do container (CSP connect-src); padrão "https:" = qualquer HTTPS.
 set -eu
 
 SRC="$(cd "$(dirname "$0")/.." && pwd)"

@@ -16,7 +16,8 @@
 
 (seguranca) {
 	# O app só fala com a própria origem e com o(s) Nightscout(s) em connect-src.
-	# __NS_ORIGINS__ é trocado no build (build arg NS_ORIGINS; padrão "https:" = qualquer HTTPS).
+	# __NS_ORIGINS__ vira {$NS_ORIGINS} na imagem (variável do container, conferida pelo entrypoint.sh)
+	# e o valor da variável no tools/pages-build.sh. Padrão "https:" = qualquer HTTPS.
 	# style-src precisa de 'unsafe-inline' para atributos style (Chart.js e o HTML).
 	header {
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' __NS_ORIGINS__; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
