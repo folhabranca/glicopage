@@ -2,6 +2,8 @@
 
 [Português](README.md) · **English**
 
+**Demo:** [glicopage.folhabranca.workers.dev](https://glicopage.folhabranca.workers.dev/), the published test version, which may be behind the code in this repository. It only shows data after you connect your own Nightscout, and the browser talks to it directly (the page never sees your data).
+
 **Your glucose. Your journey.**
 
 > ⚠️ **In development.** GlicoPage was built for personal use and published here for the community to try. **We advise against using it to make treatment decisions:** not everything has been tested or validated by health professionals. Check the numbers against your own devices and with your care team.
@@ -29,7 +31,7 @@ The code was written with the help of a large language model (LLM), Claude, by A
 
 ## How to use it
 
-1. **Open the page** published by whoever hosts your copy, or publish your own (see below).
+1. **Open the page**: the [demo](https://glicopage.folhabranca.workers.dev/), the one published by whoever hosts your copy, or publish your own (see below).
 2. **Prepare your Nightscout:**
    - allow the page in CORS: `cors` in the `ENABLE` variable, or `CORS_ALLOW_ORIGIN` set to the page's address;
    - create an **access token** in *Admin Tools → Subjects*: role `readable` to view only, plus `careportal` to log meals and doses.
@@ -54,7 +56,7 @@ On your phone, use "Add to Home screen". Once installed, the app can show alarm 
 
 GlicoPage is just static files, so anything that serves files over **HTTPS** works. `sh build.sh dist` builds the site into `dist/`. The project includes two ready-made options:
 
-- **Cloudflare Workers** (`wrangler.jsonc`, `tools/pages-build.sh`): no server to maintain, free plan. Replace the example domain in `wrangler.jsonc` with your own.
+- **Cloudflare Workers** (`wrangler.jsonc`, `tools/pages-build.sh`): no server to maintain, free plan. `npx wrangler deploy` publishes it at `https://glicopage.<your-subdomain>.workers.dev`, with HTTPS and no domain needed; for a custom domain, uncomment `routes` in `wrangler.jsonc`.
 - **Container with Caddy** (`Dockerfile`, `compose.yml`, `Caddyfile`): for your own server. It handles HTTPS with an automatic Let's Encrypt certificate.
 
 Either way:

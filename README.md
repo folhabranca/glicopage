@@ -2,6 +2,8 @@
 
 **Português** · [English](README.en.md)
 
+**Demonstração:** [glicopage.folhabranca.workers.dev](https://glicopage.folhabranca.workers.dev/): a versão de teste publicada, que pode estar atrás do código deste repositório. Ela só mostra dados depois de você conectar o seu Nightscout, e o navegador fala direto com ele (a página não vê os seus dados).
+
 **Sua glicose. Sua jornada.**
 
 > ⚠️ **Em desenvolvimento.** O GlicoPage foi desenvolvido para uso pessoal e disponibilizado no git para a comunidade testar. **Aconselhamos não usá-lo para tomar decisões sobre o tratamento:** nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde. A página mostra um aviso de desenvolvimento no topo (fechar esconde até a próxima versão) e no rodapé.
@@ -25,7 +27,7 @@ O código foi desenvolvido com a ajuda de um modelo de linguagem (LLM), o Claude
 
 ## Como usar
 
-1. **Abra a página** publicada por quem mantém a sua cópia, ou publique a sua (veja [Publicar a sua cópia](#publicar-a-sua-cópia)).
+1. **Abra a página**: a [demonstração](https://glicopage.folhabranca.workers.dev/), a publicada por quem mantém a sua cópia, ou publique a sua (veja [Publicar a sua cópia](#publicar-a-sua-cópia)).
 2. **Prepare o Nightscout:**
    - libere a página no CORS: `cors` na variável `ENABLE`, ou `CORS_ALLOW_ORIGIN` com o endereço da página;
    - crie um **token de acesso** em *Admin Tools → Subjects*: papel `readable` para só ver, e `careportal` também para registrar refeições e doses.
@@ -444,7 +446,7 @@ Em qualquer um deles:
 
 O Cloudflare Workers publica o `dist/` como "static assets", no plano grátis. Os arquivos estáticos não contam no limite de requisições, e o site não hiberna. A Cloudflare hoje recomenda Workers no lugar do Pages para sites novos. O Workers lê o mesmo arquivo `_headers` do Pages, e é por ele que vão os cabeçalhos de segurança do `Caddyfile` (CSP, nosniff, Referrer-Policy etc.).
 
-O `tools/pages-build.sh` monta o site em `dist/`, com o `_headers` (gerado a partir do `Caddyfile`) e um `404.html`. O `wrangler.jsonc` publica o `dist/` como o Worker `glicopage`, só no domínio de `routes` (no exemplo, `glicopage.seudominio.com.br`: troque pelo seu, numa zona da sua conta da Cloudflare). O wrangler cria o registro DNS e o certificado nessa zona, e os endereços `*.workers.dev` e de prévia ficam desligados. Precisa de Node.js (`npx`):
+O `tools/pages-build.sh` monta o site em `dist/`, com o `_headers` (gerado a partir do `Caddyfile`) e um `404.html`. O `wrangler.jsonc` publica o `dist/` como o Worker `glicopage` no subdomínio `workers.dev` da sua conta: `https://glicopage.<subdomínio>.workers.dev`, com HTTPS pronto, sem precisar de domínio (o subdomínio da conta se escolhe e se troca no painel, em *Workers & Pages*; a demonstração é `glicopage.folhabranca.workers.dev`). Os endereços de prévia ficam desligados. Precisa de Node.js (`npx`):
 
 ```bash
 deno task test
@@ -453,13 +455,15 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-O `wrangler login` só é necessário na primeira vez: ele abre o navegador para autorizar a conta. Para outro domínio, troque o `pattern` em `routes`. A zona precisa estar na mesma conta da Cloudflare, e o nome não pode ter um registro DNS criado à mão.
+O `wrangler login` só é necessário na primeira vez: ele abre o navegador para autorizar a conta.
 
-Pelo painel, sem Node.js: *Workers & Pages* → *Create application* → *Upload static files* (os nomes podem mudar). Dê o nome `glicopage` e envie a pasta `dist/`. Depois, no Worker, abra *Settings* → *Domains & Routes* → *Add* → *Custom domain* e informe o seu domínio (por exemplo `glicopage.seudominio.com.br`).
+**Domínio próprio** (opcional): descomente o bloco `routes` do `wrangler.jsonc`, troque o `pattern` pelo seu nome (por exemplo `glicopage.seudominio.com.br`) e, se quiser só ele, mude `workers_dev` para `false`. O wrangler cria o registro DNS e o certificado; a zona precisa estar na mesma conta da Cloudflare, e o nome não pode ter um registro DNS criado à mão.
+
+Pelo painel, sem Node.js: *Workers & Pages* → *Create application* → *Upload static files* (os nomes podem mudar). Dê o nome `glicopage` e envie a pasta `dist/`: ele já responde em `glicopage.<subdomínio>.workers.dev`. Para um domínio próprio, no Worker, abra *Settings* → *Domains & Routes* → *Add* → *Custom domain* e informe o seu (por exemplo `glicopage.seudominio.com.br`).
 
 Depois de publicar:
 
-- Confira os cabeçalhos: `curl -sI https://glicopage.seudominio.com.br/ | grep -i content-security`.
+- Confira os cabeçalhos: `curl -sI https://glicopage.<subdomínio>.workers.dev/ | grep -i content-security`.
 - Qualquer pessoa com o endereço abre o app, mas sem a credencial não vê dados. Para pôr um login na frente, use o Cloudflare Access (*Zero Trust* → *Access* → *Applications*, aplicação *Self-hosted*), grátis para poucos usuários.
 
 ### Container (Caddy) no seu servidor
@@ -470,7 +474,7 @@ O container serve os arquivos do `dist/` com o [Caddy](https://caddyserver.com),
 
 O Let's Encrypt só emite o certificado depois de conferir que o domínio leva até o seu servidor. Antes de subir o container:
 
-1. **Escolha o nome da página**, por exemplo `glicopage.seudominio.com.br`. Tem de ser um nome que ainda não esteja em uso: se você já publicou na Cloudflare em `glicopage.seudominio.com.br`, o container precisa de outro (por exemplo `glicopage-casa.seudominio.com.br`).
+1. **Escolha o nome da página**, por exemplo `glicopage.seudominio.com.br`. Tem de ser um nome que ainda não esteja em uso: se você já ligou `glicopage.seudominio.com.br` a um Worker da Cloudflare, o container precisa de outro (por exemplo `glicopage-casa.seudominio.com.br`).
 2. **Crie o registro DNS** desse nome apontando para o IP público do servidor: tipo `A` (IPv4) e, se o servidor tiver IPv6, `AAAA`. Na Cloudflare, deixe o registro como *DNS only* (nuvem cinza). Com o proxy laranja, quem atende o navegador é a Cloudflare, e o HTTP/3 e o certificado do Caddy não chegam até ele.
 3. **Libere as portas no firewall** e, num servidor em casa, encaminhe-as no roteador para o servidor:
    - `80/tcp`: o Let's Encrypt confere o domínio por ela (desafio HTTP-01), e o Caddy redireciona quem chegar por `http` para `https`;
@@ -595,7 +599,7 @@ README.en.md              resumo em inglês deste README (o completo é este, em
 LICENSE                   licença do projeto (GNU AGPL-3.0 ou posterior)
 THIRD_PARTY_NOTICES.md    o que vem de fora (Chart.js, Figtree, TACO, IBGE, métodos do Nightscout e do AAPS) e as licenças
 tools/pages-build.sh      build.sh + _headers e 404.html, para publicar na Cloudflare (Workers ou Pages)
-wrangler.jsonc            publica dist/ no Cloudflare Workers no seu domínio (troque o de exemplo)
+wrangler.jsonc            publica dist/ no Cloudflare Workers (workers.dev da conta; domínio próprio opcional)
 deno.json                 tarefas (test, lint, build, e2e, validate) e regras do lint
 Dockerfile, Caddyfile, compose.yml         container com HTTPS automático; o Caddyfile também é a fonte dos cabeçalhos de segurança
 ```
