@@ -4,6 +4,12 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
+## Próxima versão
+
+### Publicação
+
+- Capturas de tela no README (Tempo real, Relatório, Diário e celular), sempre com o Nightscout simulado, geradas por `tools/screenshots.js`.
+
 ## 0.006 — 29/11/2026
 
 Link do código-fonte no rodapé, agora que o código está no GitHub.

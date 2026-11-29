@@ -14,6 +14,26 @@ GlicoPage é uma página que roda no navegador e lê os dados do seu **Nightscou
 - **Os dados continuam no seu Nightscout.** O GlicoPage lê o que já está lá (leituras, tratamentos, perfil, status do loop) e, no Careportal, grava registros novos com a sua credencial.
 - **Só descreve o que aconteceu.** Os relatórios não sugerem doses.
 
+### Telas
+
+As capturas usam dados simulados (o Nightscout de teste do projeto) e são geradas por `tools/screenshots.js`: nunca mostram dados de uma pessoa de verdade.
+
+**Tempo real:** glicose agora, gráfico das últimas horas com a estimativa, insulina dos bolus, loop e o resumo do dia.
+
+![Tempo real no computador: glicose agora, gráfico das últimas 6 horas com a estimativa, insulina ativa e o resumo do dia](docs/screenshots/tempo-real.webp)
+
+**Relatório:** métricas de consenso, tempo nas faixas e AGP, com o índice das seções.
+
+![Relatório: média, GMI, variabilidade, tempo no alvo, tempo nas faixas e perfil de 24 horas (AGP)](docs/screenshots/relatorio.webp)
+
+**Diário:** cada dia com glicose, bolus, carboidratos, insulina e carboidratos ativos, basal e os números do dia.
+
+![Diário: um dia com o gráfico da glicose, as marcas de bolus e carboidratos, a basal e os números do dia](docs/screenshots/diario.webp)
+
+**No celular:**
+
+<img src="docs/screenshots/tempo-real-celular.webp" alt="Tempo real no celular: glicose agora, insulina e carboidratos ativos e o gráfico" width="320">
+
 ### Onde ficam os seus dados
 
 - **A página só acessa o Nightscout que você informar.** O navegador conecta direto no endereço digitado no painel de conexão. Além dele, só busca os próprios arquivos da página no servidor que a publica, incluindo o `version.json` para saber se há versão nova.
@@ -589,6 +609,7 @@ tools/e2e.js              testes de ponta a ponta num Chromium real
 tools/engines.js          a interface nos motores do Chrome, do Firefox e do Safari
 tools/browser.js          o que e2e, validate e engines compartilham: processos, Chromium e CDP
 tools/validate.js, validate.py   validação dos números do relatório contra um oráculo independente
+tools/screenshots.js      gera as capturas do README (docs/screenshots/) com o Nightscout simulado
 tools/taco-import.py      gera app/js/data/foods.js a partir do PDF oficial da TACO
 tools/icons.sh            gera os ícones PNG do app (180, 192, 512 e maskable) a partir de app/icon.svg
 tools/ibge-import.py      gera app/js/data/foods-ibge.js a partir do PDF das tabelas da POF 2008-2009 (IBGE)
