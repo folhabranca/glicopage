@@ -4,6 +4,12 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
+## Próxima versão
+
+### Tempo real
+
+- Card "Hoje": "Último carbo" sem o ponto no fim, como os outros rótulos (em francês, "Derniers glucides" por extenso).
+
 ## 0.008 — 29/11/2026
 
 A insulina de ação longa registrada pelo xDrip (Tresiba, Lantus e outras) passa a contar como basal, e não como bolus.

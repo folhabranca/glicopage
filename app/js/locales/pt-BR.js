@@ -363,7 +363,7 @@ export default {
     'ui.page-live.carboidratos': 'Carboidratos',
     'ui.page-live.insulina': 'Insulina',
     'ui.page-live.ultimo-bolus': 'Último bolus',
-    'ui.page-live.ultimo-carbo': 'Último carbo.',
+    'ui.page-live.ultimo-carbo': 'Último carbo',
     'ui.page-live.ultima-basal': 'Última basal',
     'ui.page-live.desde-00-00-de': 'Desde 00:00 de hoje; "no alvo" usa a faixa-alvo do perfil de metas. Bolus e carboidratos: o último das últimas 24 horas (sem os microbolus automáticos do loop).',
     'ui.page-live.perfil-ativo': 'Perfil ativo',

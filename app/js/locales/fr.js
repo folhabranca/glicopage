@@ -363,7 +363,7 @@ export default {
     'ui.page-live.carboidratos': 'Glucides',
     'ui.page-live.insulina': 'Insuline',
     'ui.page-live.ultimo-bolus': 'Dernier bolus',
-    'ui.page-live.ultimo-carbo': 'Derniers gluc.',
+    'ui.page-live.ultimo-carbo': 'Derniers glucides',
     'ui.page-live.ultima-basal': 'Dernière basale',
     'ui.page-live.desde-00-00-de': 'Depuis 00:00 aujourd’hui ; « dans la cible » utilise la plage cible du profil d’objectifs. Bolus et glucides : le dernier des 24 dernières heures (sans les microbolus automatiques de la boucle).',
     'ui.page-live.perfil-ativo': 'Profil actif',
