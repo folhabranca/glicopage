@@ -13,8 +13,18 @@ export function setConnStatus(kind) {
 }
 
 // Resultado do diagnóstico: problemas ganham dos avisos. Vale para o botão (a contagem some no
-// celular; só a cor fica) e para a manchete do painel.
-export function setConnHealth({ bad, warn }) {
+// celular; só a cor fica) e para a manchete do painel. `down`: o Nightscout não respondeu (sem
+// internet ou fora do ar): o botão diz "Sem comunicação", e não "Conectado", com a luz vermelha.
+export function setConnHealth({ bad, warn, down = false }) {
+    if (down) {
+        const led = $('conn-led');
+        if (led) led.className = LED.bad;
+        setText('conn-label', t('conn.lost'));
+        const health = $('health-led');
+        if (health) health.className = LED.bad;
+        setText('health-text', t('conn.lostDetail'));
+        return;
+    }
     let kind = 'connected';
     let detail = '';
     if (bad) {

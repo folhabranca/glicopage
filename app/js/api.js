@@ -84,6 +84,15 @@ class ApiError extends Error {
     }
 }
 
+// Falha de rede (sem resposta nenhuma). `network`: 'offline' (o aparelho está sem internet), 'lost'
+// (o Nightscout já respondeu antes: caiu a internet ou ele saiu do ar) ou 'unreachable' (nunca
+// respondeu: endereço errado ou CORS não liberado, o único caso em que a dica do CORS faz sentido)
+export function networkError(reached, online = globalThis.navigator?.onLine) {
+    const network = online === false ? 'offline' : reached ? 'lost' : 'unreachable';
+    const text = { offline: t('api.offline'), lost: t('api.lost'), unreachable: t('api.unreachable') }[network];
+    return Object.assign(new ApiError(text, 0), { network });
+}
+
 // Por quanto tempo uma resposta guardada vale. Leituras e tratamentos de um intervalo que terminou
 // há mais de 10 min quase não mudam (só um uploader atrasado acrescenta algo): 1 h. O perfil muda
 // pouco: 10 min. O resto (status, leituras recentes): 1 min. Gravar pelo app esvazia tudo.
@@ -113,7 +122,10 @@ export function permits(granted, wanted) {
 }
 
 // Cria um cliente para um Nightscout. `fetchImpl` e `pageOrigin` permitem testes.
-export function createClient({ baseUrl, credential = '', fetchImpl = globalThis.fetch.bind(globalThis), pageOrigin = globalThis.location?.origin, timeoutMs = LIMITS.requestTimeoutMs }) {
+// `reachedBefore`: a conexão já funcionou antes (salva no navegador). Uma falha de rede, então, não é
+// CORS nem endereço errado: é a internet do aparelho ou o Nightscout fora do ar (networkError).
+export function createClient({ baseUrl, credential = '', fetchImpl = globalThis.fetch.bind(globalThis), pageOrigin = globalThis.location?.origin, timeoutMs = LIMITS.requestTimeoutMs, reachedBefore = false }) {
+    let reached = reachedBefore;
     const base = normalizeBaseUrl(baseUrl);
     const cred = String(credential || '').trim();
     const mode = !cred ? 'none' : isAccessToken(cred) ? 'token' : 'secret';
@@ -165,11 +177,13 @@ export function createClient({ baseUrl, credential = '', fetchImpl = globalThis.
             // revalidar, receberia 304 mesmo depois de apagar leituras do meio do período. O
             // cache deste cliente (acima) continua valendo.
             const res = await fetchImpl(url, { ...init, cache: 'no-store', signal: controller.signal });
-            return { ok: res.ok, status: res.status, contentType: res.headers.get('content-type'), body: await res.text() };
+            const answer = { ok: res.ok, status: res.status, contentType: res.headers.get('content-type'), body: await res.text() };
+            reached = true;
+            return answer;
         } catch (err) {
             if (signal?.aborted) throw Object.assign(new ApiError(t('api.canceled'), 0), { aborted: true });
             if (err && err.name === 'AbortError') throw new ApiError(t('api.timeout'), 0);
-            throw new ApiError(t('api.unreachable'), 0);
+            throw networkError(reached);
         } finally {
             clearTimeout(timer);
             signal?.removeEventListener('abort', onAbort);

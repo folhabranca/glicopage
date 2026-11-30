@@ -137,6 +137,8 @@ async function tests(page) {
     const conn = await page.eval(`${CONNECT(NS.replace(/^https?:\/\//, ''), false, TOKEN, false)} return { led: $('conn-label').textContent, url: $('conn-url').value, avg: $('avg-value').textContent, gri: $('sum-gri').textContent,
         griOneLine: $('sum-gri').getBoundingClientRect().height < 2 * parseFloat(getComputedStyle($('sum-gri')).lineHeight),
         griAnalysis: [...document.querySelectorAll('#findings-good > *, #findings-attention > *')].map(e => e.textContent).find(t => t.includes('Índice de Risco Glicêmico')) || '',
+        hourLists: [...document.querySelectorAll('#findings-attention > *')].map(e => e.textContent).filter(t => t.includes('Horários com mais tempo'))
+            .map(t => [...t.split(':').slice(1).join(':').split('(')[0].matchAll(/(\\d{2})h/g)].map(m => Number(m[1]))),
         days: $('sum-days').textContent, active: document.querySelector('#period-buttons [aria-pressed="true"]')?.dataset.days,
         insufficient: $('findings-attention').textContent.includes('Dados insuficientes'), custom: [$('period-start').value, $('period-end').value] };`);
     check('conecta com token e desenha o relatório; endereço sem protocolo é completado no campo', conn.led.startsWith('Conectado') && conn.avg !== '--' && conn.url === NS, JSON.stringify(conn));
@@ -249,7 +251,9 @@ async function tests(page) {
     const log = await (await fetch(`${NS}/__log`)).json();
     check('nenhuma credencial na URL das leituras', log.filter(e => e.path.includes('entries')).every(e => !/secret=|token=/.test(e.query)));
     check('GRI em linguagem simples, numa linha só, e explicado na análise', /^\d+ de 100 · risco (muito baixo|baixo|moderado|alto|muito alto)$/.test(conn.gri) && conn.griOneLine
-        && /de 100, risco .* quanto menor, melhor\. \d+% do risco vem das glicemias baixas/.test(conn.griAnalysis), `${conn.gri} | ${conn.griAnalysis}`);
+        && /de 100, risco .* zona [A-E], numa escala que vai de A \(a melhor\) a E\..* quanto menor, melhor\. Desses? (\d+) pontos?, \d+ vêm? das baixas e \d+ das altas\./.test(conn.griAnalysis), `${conn.gri} | ${conn.griAnalysis}`);
+    check('análise: horários fora da meta em ordem crescente', conn.hourLists.length > 0
+        && conn.hourLists.every(list => list.length > 0 && list.every((h, i) => i === 0 || list[i - 1] < h)), JSON.stringify(conn.hourLists));
     const customDays = (Date.parse(conn.custom[1]) - Date.parse(conn.custom[0])) / 86400000 + 1;
     check('período padrão de 14 dias, sem aviso de dados insuficientes', conn.days === '14' && conn.active === '14' && !conn.insufficient && customDays === 14,
         JSON.stringify({ days: conn.days, active: conn.active, insufficient: conn.insufficient, custom: conn.custom }));
@@ -331,6 +335,22 @@ async function tests(page) {
     check('status do servidor fica no botão de conexão, e a luz mostra a saúde', header.checks && /^led (on|warn|bad)$/.test(header.led) && header.label.startsWith('Conectado'), JSON.stringify(header));
     check('alarmes no sino do cabeçalho; Tempo real com glicose, IOB e último bolus e carboidrato', header.alarmInHeader && header.liveClean && header.iob
         && /\d U · há/.test(header.lastBolus) && /\d g · há/.test(header.lastCarbs), JSON.stringify(header));
+    // Perde a comunicação no meio (o Nightscout para de responder, a internet continua): o botão diz
+    // "Sem comunicação" com a luz vermelha, e a mensagem não fala de CORS. Volta sozinho
+    await page.send('Network.enable');
+    await page.send('Network.setBlockedURLs', { urls: [`${NS}/*`] });
+    const lost = await page.eval(`
+        window.dispatchEvent(new Event('online'));
+        await until(() => $('conn-label').textContent === 'Sem comunicação', 15000);
+        return { label: $('conn-label').textContent, led: $('conn-led').className, health: $('health-text').textContent, summary: $('check-summary').textContent };`);
+    await page.send('Network.setBlockedURLs', { urls: [] });
+    const back = await page.eval(`
+        window.dispatchEvent(new Event('online'));
+        await until(() => $('conn-label').textContent.startsWith('Conectado'), 15000);
+        return $('conn-label').textContent;`);
+    check('perde a comunicação no meio: "Sem comunicação" com a luz vermelha, sem falar de CORS; volta a "Conectado" sozinho',
+        lost.label === 'Sem comunicação' && lost.led === 'led bad' && lost.health === 'Sem comunicação com o Nightscout'
+        && /parou de responder/.test(lost.summary) && !/cors/i.test(lost.summary) && back.startsWith('Conectado'), JSON.stringify({ lost, back }));
     await fetch(`${NS}/__control?stale=1`);
     // Abrir o painel verifica de novo
     const stale = await page.eval(`

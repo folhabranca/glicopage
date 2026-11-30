@@ -132,7 +132,8 @@ async function doConnect({ silent = false } = {}) {
     setHeaderStatus('connecting');
     if (btn) btn.disabled = true;
     try {
-        const client = createClient({ baseUrl: url, credential });
+        // reconexão da conexão salva: ela já funcionou, então uma falha de rede não é CORS
+        const client = createClient({ baseUrl: url, credential, reachedBefore: silent });
         const status = await client.getJson('/api/v1/status.json');
         const clock = await loadPatientClock(client);
         state.client = client;

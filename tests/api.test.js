@@ -252,3 +252,33 @@ Deno.test('o tempo limite vale até o corpo da resposta chegar', async () => {
     const client = createClient({ baseUrl: 'https://ns.example.com', credential: 'segredo-forte-123', fetchImpl: impl, pageOrigin: 'https://x', timeoutMs: 50 });
     await assert.rejects(client.getJson('/api/v1/entries/sgv.json?count=1', { fresh: true }), /Tempo esgotado/);
 });
+
+// Falha de rede: a dica do CORS só quando o Nightscout nunca respondeu
+Deno.test('falha de rede: nunca respondeu (CORS/endereço), parou de responder no meio, ou aparelho sem internet', async () => {
+    const { networkError } = await import('../app/js/api.js');
+    assert.equal(networkError(false, true).network, 'unreachable');
+    assert.match(networkError(false, true).message, /cors/i);
+    assert.equal(networkError(true, true).network, 'lost');
+    assert.doesNotMatch(networkError(true, true).message, /cors/i);
+    assert.equal(networkError(true, false).network, 'offline');
+    assert.equal(networkError(false, false).network, 'offline');
+
+    // o cliente lembra que já recebeu resposta: a queda depois disso não fala de CORS
+    let up = true;
+    const impl = () => (up ? Promise.resolve(new Response('{"status":"ok"}', { status: 200, headers: { 'Content-Type': 'application/json' } })) : Promise.reject(new TypeError('Failed to fetch')));
+    const client = createClient({ baseUrl: 'https://ns.example.com', fetchImpl: impl, pageOrigin: 'https://app.example.com' });
+    await client.getJson('/api/v1/status.json');
+    up = false;
+    const lost = await client.getJson('/api/v1/entries.json?count=1').catch(e => e);
+    assert.ok(['lost', 'offline'].includes(lost.network), lost.network);
+
+    // nunca respondeu: a mensagem do CORS; conexão salva (reachedBefore) não
+    const never = await createClient({ baseUrl: 'https://ns.example.com', fetchImpl: () => Promise.reject(new TypeError('x')), pageOrigin: 'https://app.example.com' })
+        .getJson('/api/v1/status.json').catch(e => e);
+    const saved = await createClient({ baseUrl: 'https://ns.example.com', fetchImpl: () => Promise.reject(new TypeError('x')), pageOrigin: 'https://app.example.com', reachedBefore: true })
+        .getJson('/api/v1/status.json').catch(e => e);
+    if (globalThis.navigator?.onLine !== false) {
+        assert.equal(never.network, 'unreachable');
+        assert.equal(saved.network, 'lost');
+    }
+});

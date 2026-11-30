@@ -586,14 +586,18 @@ function renderInsights(s, hourly, sufficiency, events, compressions = [], witho
 
     // 7. GRI (sem meta de consenso; zonas A–E da publicação original)
     const g = s.gri;
-    const hypoPart = Math.round(g.hypoShare);
-    const griSource = g.value === 0 ? t('insight.griNone') : t('insight.griShare', { hypo: hypoPart, hyper: 100 - hypoPart });
+    // a divisão em pontos do próprio índice (soma igual ao valor mostrado), mais fácil de ler que porcentagens
+    const griPoints = Math.round(g.value);
+    const hypoPoints = Math.round(griPoints * g.hypoShare / 100);
+    const griSource = griPoints === 0 ? t('insight.griNone')
+        : t('insight.griShare', { count: griPoints, hypo: hypoPoints, hyper: griPoints - hypoPoints });
     const griText = t('insight.gri', { value: dec(g.value, 0), level: g.label, zone: g.zone, source: griSource });
     if (g.zone <= 'B') strengths.push([t('insight.griTitle'), griText]);
     else concerns.push([t('insight.griTitle'), griText]);
 
     // 8. Horários que concentram o problema (comparados com a meta diária do perfil)
-    const hours = list => list.map(x => hourLabel(x.hour)).join(', ');
+    // os 4 horários mais fora da meta, mostrados na ordem do relógio
+    const hours = list => list.toSorted((a, b) => a.hour - b.hour).map(x => hourLabel(x.hour)).join(', ');
     if (goals.below) {
         const lowHours = hourly.map((hr, hour) => ({ hour, v: hr.pct ? hr.pct.low + hr.pct.veryLow : 0 }))
             .filter(x => x.v > goals.below.value).sort((a, b) => b.v - a.v).slice(0, 4);

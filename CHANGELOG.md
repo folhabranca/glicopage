@@ -8,7 +8,13 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 ### Tempo real
 
+- Sem comunicação com o Nightscout no meio do uso: o botão diz "Sem comunicação", com a luz vermelha, em vez de "Conectado". A mensagem agora diz que o Nightscout parou de responder (ou que o aparelho está sem internet) e que a página tenta de novo sozinha; a dica do CORS fica só para quando ele nunca respondeu (endereço errado ou CORS não liberado). Na reconexão da conexão salva, também não fala mais de CORS.
 - Card "Hoje": "Último carbo" sem o ponto no fim, como os outros rótulos (em francês, "Derniers glucides" por extenso).
+
+### Relatório
+
+- Análise, Índice de Risco Glicêmico (GRI): texto mais claro. Diz que a zona A é a melhor da escala, explica o índice numa frase só e divide o valor em pontos ("Desses 16 pontos, 8 vêm das baixas e 8 das altas") em vez de porcentagens do risco, que pareciam alarmantes com o risco muito baixo.
+- Análise, "Horários com mais tempo abaixo/acima do alvo": os horários aparecem na ordem do relógio, e não mais do pior para o menos pior.
 
 ## 0.008 — 29/11/2026
 

@@ -131,6 +131,8 @@ export default {
     'devices.phoneName': '{name} (telemóvel)',
     'insulinCard.sourceInjections': 'Basal: as doses de insulina de ação longa registadas (Tresiba, Lantus, Toujeo, Levemir e outras, pelo nome que o xDrip envia). Dia sem dose de basal registada fica sem basal e fora da média dela.',
     'insulinCard.sourceProfileInjections': 'Basal: as doses de insulina de ação longa registadas (Tresiba, Lantus, Toujeo, Levemir e outras, pelo nome que o xDrip envia); nos dias sem dose registada, a programada no perfil do Nightscout.',
+    'api.lost': 'O Nightscout deixou de responder. Verifique a internet do aparelho ou se o Nightscout está no ar; a página tenta de novo sozinha.',
+    'api.offline': 'O aparelho está sem internet. A página tenta de novo quando a ligação voltar.',
     'devices.ageFromChange': 'Pela troca registada no Nightscout',
     'devices.sensorOld': 'Sensor com {age} de uso. Verifique a validade do seu modelo (Dexcom: 10 dias; Libre: 14).',
     'devices.noSensorChange': 'nenhuma troca registada',

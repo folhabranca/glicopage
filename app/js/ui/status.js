@@ -46,14 +46,14 @@ function fact(id, text, tone = '') {
 const FACTS = ['fact-reading', 'fact-db'];
 
 
-function renderDiagnosis(lines) {
-    renderHealth(lines);
+function renderDiagnosis(lines, { down = false } = {}) {
+    renderHealth(lines, down);
     $('check-summary')?.replaceChildren(...lines.map(l => h('div', { className: `diag-line ${l.tone}` }, l.text)));
 }
 
-function renderHealth(lines) {
+function renderHealth(lines, down = false) {
     if (!state.connected) return;
-    setConnHealth({ bad: lines.filter(l => l.tone === 'bad').length, warn: lines.filter(l => l.tone === 'warn').length });
+    setConnHealth({ bad: lines.filter(l => l.tone === 'bad').length, warn: lines.filter(l => l.tone === 'warn').length, down });
 }
 
 // IOB, COB e basal das propriedades v2; null quando o Nightscout não informa (não é zero)
@@ -317,10 +317,13 @@ function renderStatus([status, auth, entries, db, devices, props, profile, treat
     // cada vez, também dizem se ele caiu
     const down = !status.ok ? status : !entries.ok && !props.ok ? entries : null;
     if (down) {
-        lines.push(note('bad', down.error?.message ? t('status.downReason', { reason: down.error.message }) : t('status.down')));
+        // sem internet ou o Nightscout parou de responder: a mensagem já diz tudo
+        const network = down.error?.network === 'offline' || down.error?.network === 'lost';
+        lines.push(note('bad', network ? down.error.message
+            : down.error?.message ? t('status.downReason', { reason: down.error.message }) : t('status.down')));
         FACTS.forEach(id => fact(id, '--'));
         $('batteries')?.replaceChildren();
-        renderDiagnosis(lines);
+        renderDiagnosis(lines, { down: true });
         return;
     }
     const settings = status.value.settings || {};
