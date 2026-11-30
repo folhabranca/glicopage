@@ -4,6 +4,12 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
+## Próxima versão
+
+### Tempo real
+
+- A variação ao lado da seta ("+3 mg/dL em 14 min") passa a usar as mesmas leituras da seta, e não só as duas últimas. Com um pico do sensor no meio, a página chegou a mostrar "−14 mg/dL em 10 min" ao lado de "Estável"; agora as duas informações sempre combinam. Sem leituras para calcular a seta, a variação continua sendo a diferença entre as duas últimas.
+
 ## 0.009 — 30/11/2026
 
 A seta de tendência passa a ser calculada pela página, a partir das leituras mais recentes, em vez de vir pronta do uploader. A perda de comunicação com o Nightscout no meio do uso aparece como "Sem comunicação", sem falar de CORS.

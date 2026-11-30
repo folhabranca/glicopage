@@ -18,7 +18,7 @@ import { createOccasional, treatmentWindows, isNewTreatment } from '../occasiona
 import { renderForecast, renderBasalChart, initLiveCharts, selectedLiveHours } from './liveCharts.js';
 import { note, batteryRow, renderDevices, renderLoop, renderAges } from './devices.js';
 import { fetchEntries } from '../entries.js';
-import { computeTrend } from '../trend.js';
+import { computeTrend, trendChange } from '../trend.js';
 import { t, K } from '../i18n.js';
 
 // Seta de tendência: [símbolo, texto, tom]. Calculada pela página com as leituras mais recentes
@@ -265,9 +265,10 @@ function paintNow() {
             : DIRECTIONS[direction] ? t('trend.fromUploader') : '');
         setClass('bg-arrow', `trend__arrow ${color}`);
         setText('bg-trend', t(label));
-        setText('bg-delta', prev
-            ? t('live.delta', { delta: `${fmtDelta(cur.val - prev.val)} ${unitLabel()}`, min: Math.max(1, Math.round((cur.timeMs - prev.timeMs) / 60000)) })
-            : '');
+        // a variação usa as mesmas leituras da seta; sem cálculo (seta do uploader), as duas últimas
+        const change = computed ? trendChange(computed)
+            : prev ? { mgdl: cur.val - prev.val, min: Math.max(1, Math.round((cur.timeMs - prev.timeMs) / 60000)) } : null;
+        setText('bg-delta', change ? t('live.delta', { delta: `${fmtDelta(change.mgdl)} ${unitLabel()}`, min: change.min }) : '');
     } else {
         setText('bg-arrow', '');
         setClass('bg-arrow', 'trend__arrow');

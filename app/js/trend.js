@@ -51,3 +51,11 @@ export function computeTrend(readings) {
     const rate = num / den;
     return { direction: directionFromRate(rate), rate, count: pts.length, spanMs };
 }
+
+// Variação mostrada ao lado da seta, nas mesmas leituras dela: o ritmo vezes o período coberto.
+// Assim a variação e a seta nunca se contradizem (a diferença entre as duas últimas leituras, com
+// um pico do sensor no meio, podia dizer "−14 em 10 min" ao lado de "Estável").
+export function trendChange(trend) {
+    const min = trend.spanMs / MIN;
+    return { mgdl: trend.rate * min, min: Math.max(1, Math.round(min)) };
+}

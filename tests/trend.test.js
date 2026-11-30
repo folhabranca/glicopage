@@ -1,6 +1,6 @@
 // Seta de tendência calculada pela página: pelo menos 3 leituras cobrindo 4 min, nenhuma com mais de 15 min
 import assert from 'node:assert/strict';
-import { computeTrend, directionFromRate } from '../app/js/trend.js';
+import { computeTrend, directionFromRate, trendChange } from '../app/js/trend.js';
 
 const MIN = 60 * 1000;
 const T0 = Date.UTC(2026, 10, 30, 18, 0);
@@ -92,4 +92,18 @@ Deno.test('tendência: sensor de 5 min com atraso ou uma leitura perdida ainda c
     assert.equal(computeTrend(lost).direction, 'SingleDown');
     // duas perdidas: a de 20 min fica de fora
     assert.equal(computeTrend([20, 5, 0].map(ago => ({ timeMs: T0 - ago * MIN, val: 150 })))?.direction, undefined);
+});
+
+Deno.test('variação ao lado da seta: as mesmas leituras dela, e não as duas últimas', () => {
+    // produção, 30/11: 126 às 18:03, pico de 148 às 18:07, 134 às 18:17 (a de 18:11 não chegou)
+    const readings = [[14, 126], [10, 148], [0, 134]].map(([ago, val]) => ({ timeMs: T0 - ago * MIN, val }));
+    const trend = computeTrend(readings);
+    assert.equal(trend.direction, 'Flat');
+    const change = trendChange(trend);
+    assert.equal(change.min, 14);
+    // estável e variação pequena e positiva (antes: "−14 em 10 min" ao lado de "Estável")
+    assert.ok(change.mgdl > 0 && change.mgdl < 14, String(change.mgdl));
+    // subida constante: a variação é a subida real do período
+    const rising = trendChange(computeTrend(series(5, 6, ago => 150 - 2 * ago)));
+    assert.deepEqual([Math.round(rising.mgdl), rising.min], [20, 10]);
 });
