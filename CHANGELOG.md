@@ -4,10 +4,13 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
-## Próxima versão
+## 0.009 — 30/11/2026
+
+A seta de tendência passa a ser calculada pela página, a partir das leituras mais recentes, em vez de vir pronta do uploader. A perda de comunicação com o Nightscout no meio do uso aparece como "Sem comunicação", sem falar de CORS.
 
 ### Tempo real
 
+- **Seta de tendência calculada pela página**, com as leituras mais recentes (pelo menos 3, cobrindo 4 min, nenhuma com mais de 15 min; faixas de 1, 2 e 3 mg/dL por minuto, as da Dexcom), e não mais a que o uploader manda. O xDrip com a fonte "NSEmulator" mandava "Flat" (→) em quase toda leitura, mesmo com a glicose caindo quase 2 mg/dL por minuto; leituras de minuto em minuto, ao contrário, davam setas duplas por ruído. A janela se ajusta à frequência do sensor (de 1 a 5 min). Nos dados reais, a seta passa a apontar o sentido certo da mudança em 52% das vezes com o Libre 2 de 4 em 4 min (a do xDrip: 11%) e em 69% com o Smart 2.0. A seta do uploader fica só para quando faltam leituras (Libre 1 por escaneamento). Passar o mouse no texto da tendência diz de onde ela veio.
 - Sem comunicação com o Nightscout no meio do uso: o botão diz "Sem comunicação", com a luz vermelha, em vez de "Conectado". A mensagem agora diz que o Nightscout parou de responder (ou que o aparelho está sem internet) e que a página tenta de novo sozinha; a dica do CORS fica só para quando ele nunca respondeu (endereço errado ou CORS não liberado). Na reconexão da conexão salva, também não fala mais de CORS.
 - Card "Hoje": "Último carbo" sem o ponto no fim, como os outros rótulos (em francês, "Derniers glucides" por extenso).
 

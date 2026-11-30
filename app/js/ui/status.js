@@ -3,7 +3,7 @@
 import { classify, RANGES, LIMITS } from '../config.js';
 import { normalizeEntries, dedupeReadings } from '../stats.js';
 import { activeProfile } from '../forecast.js';
-import { fmtBg, fmtDelta, unitLabel, dec, plainNumber } from '../units.js';
+import { fmtBg, fmtDelta, unitLabel, dec, plainNumber, isMmol, MGDL_PER_MMOL } from '../units.js';
 import { isoParam } from '../treatment.js';
 import { $, h, setText, setClass, show } from '../dom.js';
 import { state, onRedraw, onReset, sequencer } from '../state.js';
@@ -18,9 +18,11 @@ import { createOccasional, treatmentWindows, isNewTreatment } from '../occasiona
 import { renderForecast, renderBasalChart, initLiveCharts, selectedLiveHours } from './liveCharts.js';
 import { note, batteryRow, renderDevices, renderLoop, renderAges } from './devices.js';
 import { fetchEntries } from '../entries.js';
+import { computeTrend } from '../trend.js';
 import { t, K } from '../i18n.js';
 
-// Seta de tendência que o Nightscout manda em `direction`: [símbolo, texto, tom]
+// Seta de tendência: [símbolo, texto, tom]. Calculada pela página com as leituras mais recentes
+// (trend.js); sem leituras suficientes, a que o uploader manda em `direction`.
 const DIRECTIONS = {
     DoubleUp: ['⇈', K('trend.doubleUp'), 'tone-bad'],
     SingleUp: ['↑', K('trend.singleUp'), 'tone-warn'],
@@ -33,6 +35,8 @@ const DIRECTIONS = {
     RateOutOfRange: ['·', K('trend.outOfRange'), 'tone-muted']
 };
 const NO_DIRECTION = ['·', K('trend.none'), 'tone-muted'];
+// Ritmo da tendência por minuto, na unidade da página (mmol/L: duas casas, 1 mg/dL/min ≈ 0,06)
+const fmtRate = mgdl => `${mgdl >= 0 ? '+' : '−'}${dec(Math.abs(isMmol() ? mgdl / MGDL_PER_MMOL : mgdl), isMmol() ? 2 : 1)} ${unitLabel()}`;
 
 // Último conjunto de dados para redesenhar gráficos (tema/unidade)
 const last = { entries: null, direction: null, iob: null, cob: null, profile: null, deviceStatus: null, treatments: null, history: null };
@@ -253,8 +257,12 @@ function paintNow() {
     setText('bg-last', fresh === 'gone' ? t('live.lastReading', { value: `${fmtBg(cur.val)} ${unitLabel()}`, time: at }) : '');
     show('bg-last', fresh === 'gone');
     if (fresh === 'fresh') {
-        const [symbol, label, color] = DIRECTIONS[last.direction] || NO_DIRECTION;
+        const computed = computeTrend(readings);
+        const direction = computed?.direction ?? last.direction;
+        const [symbol, label, color] = DIRECTIONS[direction] || NO_DIRECTION;
         setText('bg-arrow', symbol);
+        $('bg-trend')?.setAttribute('title', computed ? t('trend.computed', { count: computed.count, min: Math.round(computed.spanMs / 60000), rate: fmtRate(computed.rate) })
+            : DIRECTIONS[direction] ? t('trend.fromUploader') : '');
         setClass('bg-arrow', `trend__arrow ${color}`);
         setText('bg-trend', t(label));
         setText('bg-delta', prev

@@ -1051,6 +1051,8 @@ export default {
     'trend.none': 'Pas de tendance',
     'trend.outOfRange': 'Variation hors échelle',
     'trend.unavailable': 'Tendance indisponible',
+    'trend.computed': 'Calculée par la page avec les {count} lectures des {min} dernières minutes : {rate} par minute.',
+    'trend.fromUploader': 'Flèche envoyée par l’uploader (trop peu de lectures récentes pour la calculer).',
     'db.used': '{pct} % occupée',
     'db.full': '{pct} % (pleine)',
     'db.warn': 'La base de données est occupée à {pct} %. Il serait bon de supprimer d’anciennes données tranquillement.',

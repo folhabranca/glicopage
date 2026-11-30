@@ -1050,6 +1050,8 @@ export default {
     'trend.none': 'No trend',
     'trend.outOfRange': 'Change out of scale',
     'trend.unavailable': 'Trend unavailable',
+    'trend.computed': 'Calculated by the page from the {count} readings of the last {min} min: {rate} per minute.',
+    'trend.fromUploader': 'Arrow sent by the uploader (too few recent readings to calculate).',
     'db.used': '{pct}% used',
     'db.full': '{pct}% (full)',
     'db.warn': 'The database is {pct}% full. It is worth deleting old data calmly.',
