@@ -4,7 +4,9 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
-## Próxima versão
+## 0.010 — 30/11/2026
+
+A variação ao lado da seta de tendência passa a usar as mesmas leituras da seta, e as duas não se contradizem mais.
 
 ### Tempo real
 
