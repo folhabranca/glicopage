@@ -44,13 +44,25 @@ function namedDoses(t) {
 // que fica só com a rápida (o bolus), e vai para `basalInjection` (U), com o nome em `basalInsulin`.
 // Assim a insulina ativa, a previsão, as correções e os bolus nunca contam a basal da caneta.
 // `insulinName`: os nomes registrados ("FIASP", "Tresiba"). O registro original não muda.
+// Além do nome, a dose é de ação longa quando o uploader marca: o Juggluco põe `notes: "Long-Acting"`
+// (com `insulinType` sendo o rótulo que a pessoa deu, como "Basal"), o AAPS põe `isBasalInsulin: true`.
+// O priming do AAPS (`type: "PRIMING"`, encher a cânula ou o cateter) não é insulina aplicada: sai
+// de `insulin` e fica em `primingInsulin`.
+const JUGGLUCO_TAG = /^\s*(long|rapid)-acting\s*$/i;
+const isPriming = t => /^priming$/i.test(t.type || '') && num(t.insulin, 0) > 0;
+const markedLong = t => t.isBasalInsulin === true || /^\s*long-acting\s*$/i.test(t.notes || '');
+
 export function normalizeTreatment(t) {
     if (!t || typeof t !== 'object') return t;
-    const doses = namedDoses(t);
-    if (!doses) return t;
-    const names = [...new Set(doses.map(d => d.name))];
-    const long = doses.filter(d => isLongActing(d.name));
-    const out = { ...t, insulinName: names.join(' + ') };
+    if (isPriming(t)) return { ...t, insulin: null, primingInsulin: num(t.insulin, 0) };
+    // A marca do Juggluco não é uma observação da pessoa
+    const base = JUGGLUCO_TAG.test(t.notes || '') ? { ...t, notes: '' } : t;
+    const marked = markedLong(t) && num(t.insulin, 0) > 0;
+    const doses = namedDoses(t) ?? (marked ? [{ name: '', units: num(t.insulin, 0) }] : null);
+    if (!doses) return base;
+    const names = [...new Set(doses.map(d => d.name).filter(Boolean))];
+    const long = marked ? doses : doses.filter(d => isLongActing(d.name));
+    const out = { ...base, insulinName: names.join(' + ') };
     if (!long.length) return out;
     const basal = round2(long.reduce((sum, d) => sum + d.units, 0));
     const fast = round2(Math.max(0, num(t.insulin, 0) - basal));
@@ -58,7 +70,7 @@ export function normalizeTreatment(t) {
         ...out,
         insulin: fast > 0 ? fast : null,
         basalInjection: basal,
-        basalInsulin: [...new Set(long.map(d => d.name))].join(' + ')
+        basalInsulin: [...new Set(long.map(d => d.name).filter(Boolean))].join(' + ')
     };
 }
 

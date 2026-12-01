@@ -4,6 +4,17 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
+## Próxima versão
+
+### Dados de outros apps
+
+- **Juggluco:** a dose marcada como insulina lenta ("Long-Acting") conta como basal da caneta mesmo quando o rótulo não é o nome da insulina (por exemplo, "Basal"). Antes ela virava bolus na insulina ativa, na previsão e na insulina do dia.
+- **AAPS:** a dose com `isBasalInsulin` conta como basal, e o priming da cânula ou do cateter não conta mais como insulina aplicada.
+
+### Relatório
+
+- **Sensor × glicosímetro:** a explicação do MARD e do %15/15 diz o que cada número mede e qual direção é melhor (MARD menor, %15/15 maior).
+
 ## 0.010 — 30/11/2026
 
 A variação ao lado da seta de tendência passa a usar as mesmas leituras da seta, e as duas não se contradizem mais.

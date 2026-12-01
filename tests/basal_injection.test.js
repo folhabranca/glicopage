@@ -167,3 +167,61 @@ Deno.test('exportar: insulina rápida e basal da caneta em colunas separadas, co
     assert.deepEqual(rows[2].slice(4, 7), ['', '13', 'Tresiba']);
     assert.deepEqual(rows[1].slice(4, 7), ['5', '', 'FIASP']);
 });
+
+// Como o Juggluco manda (uploadtreatment.cpp, API v1): eventType "<none>", o rótulo que a pessoa deu em
+// `insulinType` e a marca do tipo em `notes`
+const juggluco = (at, units, label, kind) => ({
+    _id: `jg-${at}`, eventType: '<none>', enteredBy: 'Juggluco', created_at: iso(at),
+    notes: kind === 'long' ? 'Long-Acting' : 'Rapid-Acting', carbs: null, insulin: units, insulinType: label
+});
+// Como o AAPS manda (TreatmentMapper, API v3): o bolus com `type` e `isBasalInsulin`
+const aaps = (at, units, extra = {}) => ({
+    identifier: `aa-${at}`, eventType: 'Meal Bolus', date: at, created_at: iso(at), utcOffset: -180,
+    insulin: units, type: 'NORMAL', isBasalInsulin: false, isValid: true, ...extra
+});
+
+Deno.test('Juggluco: a dose marcada "Long-Acting" é basal, mesmo com um rótulo que não é nome de insulina', () => {
+    const basal = normalizeTreatment(juggluco(D1 + 8 * HOUR, 18, 'Basal', 'long'));
+    assert.equal(basal.insulin, null);
+    assert.equal(basal.basalInjection, 18);
+    assert.equal(basal.basalInsulin, 'Basal');
+    assert.equal(basal.notes, '', 'a marca do Juggluco não aparece como observação');
+    const rapid = normalizeTreatment(juggluco(D1 + 12 * HOUR, 4, 'Rápida', 'rapid'));
+    assert.equal(rapid.insulin, 4);
+    assert.equal(rapid.basalInjection, undefined);
+    assert.equal(rapid.insulinName, 'Rápida');
+    assert.equal(rapid.notes, '');
+    // o rótulo padrão do Juggluco para a lenta é "Levemir": continua basal
+    assert.equal(normalizeTreatment(juggluco(D1, 10, 'Levemir', 'long')).basalInjection, 10);
+});
+
+Deno.test('AAPS: isBasalInsulin vai para a basal; priming não é insulina aplicada; o resto fica igual', () => {
+    const basal = normalizeTreatment(aaps(D1 + 22 * HOUR, 20, { isBasalInsulin: true }));
+    assert.equal(basal.insulin, null);
+    assert.equal(basal.basalInjection, 20);
+    assert.equal(basal.basalInsulin, '');
+    const prime = normalizeTreatment(aaps(D1 + 9 * HOUR, 12, { type: 'PRIMING' }));
+    assert.equal(prime.insulin, null);
+    assert.equal(prime.primingInsulin, 12);
+    const normal = aaps(D1 + 13 * HOUR, 5);
+    assert.deepEqual(normalizeTreatment(normal), normal);
+    const smb = aaps(D1 + 13 * HOUR, 0.4, { type: 'SMB', eventType: 'Correction Bolus' });
+    assert.deepEqual(normalizeTreatment(smb), smb);
+});
+
+Deno.test('Juggluco e AAPS no dia: insulina diária, insulina ativa e rodízio não contam a basal nem o priming', () => {
+    const list = normalizeTreatments([
+        juggluco(D1 + 8 * HOUR, 18, 'Basal', 'long'),
+        juggluco(D1 + 12 * HOUR, 4, 'Rápida', 'rapid'),
+        aaps(D1 + 9 * HOUR, 12, { type: 'PRIMING' }),
+        aaps(D1 + 13 * HOUR, 5)
+    ]);
+    const now = D1 + 13 * HOUR + 30 * MIN;
+    const r = dailyInsulin({ treatments: list, profiles: [], startMs: D1, endMs: D1 + 24 * HOUR - 1, clock: SP });
+    assert.equal(r.days[0].bolus, 9);
+    assert.equal(r.days[0].basal, 18);
+    const iob = insulinOnBoard({ fromServer: null, deviceStatus: [], treatments: list, dia: 5, now, curve: 'nightscout' });
+    const onlyFast = insulinOnBoard({ fromServer: null, deviceStatus: [], treatments: [list[1], list[3]], dia: 5, now, curve: 'nightscout' });
+    assert.equal(iob.iob, onlyFast.iob);
+    assert.deepEqual(linkSites(list).doses.map(d => d.insulin), [18, 4, 5], 'priming fora do rodízio');
+});

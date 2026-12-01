@@ -295,6 +295,8 @@ O xDrip registra a dose de cada caneta com o nome da insulina (`insulinInjection
 
 - **Reconhecidas como ação longa:** Tresiba (degludeca), Lantus, Toujeo, Basaglar, Semglee e Rezvoglar (glargina), Levemir (detemir), Awiqli (icodeca), Xultophy, Soliqua e NPH (Insulatard, Humulin N, Novolin N). O nome também pode vir no campo `insulinType`, de outros apps.
 - **Misturas com insulina rápida** (Ryzodeg, "70/30", Mix) continuam como bolus, porque não dá para separar as partes.
+- **Marcada pelo uploader, qualquer que seja o nome:** o Juggluco manda a dose da "insulina lenta" com `notes: "Long-Acting"` e o rótulo que a pessoa deu em `insulinType` (pode ser "Basal" ou "Lenta"); o AAPS marca `isBasalInsulin: true`. As duas vão para a basal. A marca do Juggluco ("Long-Acting", "Rapid-Acting") não aparece como observação.
+- **Priming do AAPS** (`type: "PRIMING"`, a insulina para encher a cânula ou o cateter na troca) não é insulina aplicada: fica fora do bolus, da insulina ativa, da insulina do dia e do rodízio dos locais.
 - **A basal da caneta fica fora do bolus:**
   - não conta na insulina ativa, na previsão, nas marcas de bolus dos gráficos nem no "Último bolus";
   - não entra nas correções nem nos bolus das refeições.
