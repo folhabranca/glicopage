@@ -4,15 +4,19 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
-## Próxima versão
+## 0.011 — 01/12/2026
 
-### Relatório
-
-- **Madrugada e basal:** quem janta depois das 21:00 não perde mais a noite. Cada noite começa 3 h depois do último carboidrato ou bolus (nunca antes de 00:00) e vai até 06:00; só fica de fora quem comeu ou aplicou bolus depois de 00:00. A variação passa a ser por hora (5 mg/dL por hora equivale aos 30 em 6 h de antes), e a lista de cada noite mostra a hora em que a análise começou.
+A glicose aparece na aba do navegador, a análise da madrugada aceita quem janta tarde, e as doses de basal e o priming do Juggluco e do AAPS são contados certo.
 
 ### Tempo real
 
 - **Glicose na aba do navegador:** no computador, o título da aba mostra a glicose e a seta ("128 → · GlicoPage"), e o ícone da aba, o número na cor da faixa. Continua em dia com a aba em segundo plano (uma consulta pequena por minuto). Leitura com mais de 15 min aparece como "—", com o ícone cinza.
+- **Tela "Conecte o seu Nightscout":** mostra o logo do GlicoPage (a gota azul), no lugar do ícone de gráfico de barras da aba Relatório.
+
+### Relatório
+
+- **Madrugada e basal:** quem janta depois das 21:00 não perde mais a noite. Cada noite começa 3 h depois do último carboidrato ou bolus (nunca antes de 00:00) e vai até 06:00; só fica de fora quem comeu ou aplicou bolus depois de 00:00. A variação passa a ser por hora (5 mg/dL por hora equivale aos 30 em 6 h de antes), e a lista de cada noite mostra a hora em que a análise começou.
+- **Sensor × glicosímetro:** a explicação do MARD e do %15/15 diz o que cada número mede e qual direção é melhor (MARD menor, %15/15 maior).
 
 ### Careportal
 
@@ -23,10 +27,6 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 - **Juggluco:** a dose marcada como insulina lenta ("Long-Acting") conta como basal da caneta mesmo quando o rótulo não é o nome da insulina (por exemplo, "Basal"). Antes ela virava bolus na insulina ativa, na previsão e na insulina do dia.
 - **AAPS:** a dose com `isBasalInsulin` conta como basal, e o priming da cânula ou do cateter não conta mais como insulina aplicada.
-
-### Relatório
-
-- **Sensor × glicosímetro:** a explicação do MARD e do %15/15 diz o que cada número mede e qual direção é melhor (MARD menor, %15/15 maior).
 
 ## 0.010 — 30/11/2026
 
