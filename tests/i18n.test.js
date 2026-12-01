@@ -237,7 +237,7 @@ const CODE = /^[a-z#.(\[][\w\s#.,:()\[\]="*>+~-]*$/;
 const NOT_TEXT = new Set(['Escape', 'Enter', 'nsr.', 'Notification', 'Band', 'GlicoPage', 'Salgados e pratos prontos', 'TACO (NEPA/Unicamp)', 'IBGE (POF 2008-2009)',
     'Sensor Start', 'Sensor Change', 'Site Change', 'Pump Battery Change', 'BG Check', 'Finger', 'Careportal', 'Default', 'Loop',
     'Note', 'Announcement', 'Question', 'Exercise', 'Insulin Change', 'Profile Switch', 'Temporary Target', 'Temporary Override',
-    'Flat', 'FortyFiveUp', 'FortyFiveDown', 'SingleUp', 'SingleDown', 'DoubleUp', 'DoubleDown',
+    'Flat', 'FortyFiveUp', 'FortyFiveDown', 'SingleUp', 'SingleDown', 'DoubleUp', 'DoubleDown', 'data:image/svg+xml,',
     'OpenAPS Offline', 'Suspend Pump', 'Resume Pump', 'Temp Basal', 'Combo Bolus', 'Meal Bolus', 'Correction Bolus', 'Trio', 'OpenAPS',
     'AbortError', 'Authorization', 'Accept', 'Content-Type', 'Bearer', 'http:', 'https:', '&amp;', '&lt;', '&gt;', '&quot;', '&#39;']);
 // Tira os ${...} de um template, com chaves aninhadas (${t('x', { a: 1 })})

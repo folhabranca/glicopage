@@ -485,6 +485,7 @@
     .notice__close:hover { opacity: 1; }
     .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: .6rem; min-height: 18rem; }
     .empty-state .icon { width: 3rem; height: 3rem; color: var(--accent); }
+    .empty-state__logo { display: block; width: 4rem; height: 4rem; margin-inline: auto; border-radius: 14px; }
     .empty-state--compact { min-height: 0; }
     .led { display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; background: var(--text-faint); flex: none; }
     .led.on { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
@@ -991,6 +992,10 @@
     .body-map--pick .body-map__site:hover rect { stroke: var(--accent); stroke-width: 2; }
     .body-map--pick .body-map__site:focus { outline: none; }
     .body-map--pick .body-map__site:focus-visible rect { stroke: var(--accent); stroke-width: 2.5; }
+    .body-map--info .body-map__site { cursor: pointer; }
+    .body-map--info .body-map__site:focus { outline: none; }
+    .body-map--info .body-map__site:focus-visible rect,
+    .body-map--info .body-map__site.is-info rect { stroke: var(--accent); stroke-width: 2; }
     .site-map.is-disabled { opacity: .55; pointer-events: none; }
     .body-map__caption { font-size: 9px; fill: var(--text-muted); font-weight: 600; }
     .body-map__side { font-size: 9px; fill: var(--text-faint); font-weight: 700; }
@@ -1007,6 +1012,7 @@
     .sites-info { display: flex; flex-direction: column; gap: .6rem; min-width: 0; margin-top: .75rem; }
     .sites-info .sites-list { margin-top: 0; }
     .sites-suggest { font-weight: 600; font-size: .9rem; }
+    .sites-map-info { font-size: .875rem; margin-bottom: var(--sp-2, .5rem); }
     /* computador: o mapa à esquerda e o texto à direita, para o card não ficar alto */
     @media (min-width: 768px) {
         .sites-body { display: grid; grid-template-columns: minmax(0, 12.5rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; }

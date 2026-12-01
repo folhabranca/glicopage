@@ -19,6 +19,7 @@ import { renderForecast, renderBasalChart, initLiveCharts, selectedLiveHours } f
 import { note, batteryRow, renderDevices, renderLoop, renderAges } from './devices.js';
 import { fetchEntries } from '../entries.js';
 import { computeTrend, trendChange } from '../trend.js';
+import { paintGlance, clearGlance, initTabGlance } from './tabGlance.js';
 import { t, K } from '../i18n.js';
 
 // Seta de tendência: [símbolo, texto, tom]. Calculada pela página com as leituras mais recentes
@@ -245,6 +246,7 @@ function paintNow() {
     if (!readings?.length) return;
     const cur = readings[readings.length - 1];
     const prev = readings[readings.length - 2];
+    paintGlance(readings, last.direction); // título e ícone da aba
     const ageMin = (Date.now() - cur.timeMs) / 60000;
     const real = readingFreshness(ageMin, { staleMinutes: LIMITS.staleMinutes, hideMinutes: LIMITS.hideReadingMinutes });
     const catchingUp = real !== 'fresh' && Date.now() < catchingUpUntil;
@@ -291,6 +293,7 @@ function paintNow() {
 }
 
 export function initLive() {
+    initTabGlance();
     // Trocar para um período maior do que o buscado (24 h depois de 12 h) busca de novo; até a
     // resposta chegar, o gráfico mostra o que já tem
     initLiveCharts(() => {
@@ -373,6 +376,7 @@ function renderStatus([status, auth, entries, db, devices, props, profile, treat
     } else if (entries.ok) {
         fact('fact-reading', t('status.readingNone'), 'tone-warn');
         lines.push(note('warn', t('status.noReadings')));
+        clearGlance();
     } else {
         fact('fact-reading', t('status.readingFailed'), 'tone-bad');
         lines.push(note('bad', t('status.readingsFailed')));

@@ -7,7 +7,7 @@ import { t, K } from '../i18n.js';
 import { fmtBg, unitLabel, dec, toDisplay, isMmol } from '../units.js';
 import { detectInterval } from '../stats.js';
 import { mealReport } from '../meals.js';
-import { overnightReport, DRIFT_MGDL } from '../overnight.js';
+import { overnightReport, DRIFT_MGDL_H } from '../overnight.js';
 import { correctionReport, EFFECT_HOURS } from '../corrections.js';
 import { siteReport } from '../sites.js';
 import { detectLoop } from '../insulin.js';
@@ -147,18 +147,20 @@ function renderOvernight(ctx, loop) {
         return;
     }
     show('overnight-chart-wrap', true);
-    const trend = r.medianChange >= DRIFT_MGDL ? t('overnight.rises', { v: delta(r.medianChange) })
-        : r.medianChange <= -DRIFT_MGDL ? t('overnight.falls', { v: delta(r.medianChange) }) : t('overnight.stable', { v: delta(r.medianChange) });
+    const rate = r.medianPerHour;
+    const trend = rate >= DRIFT_MGDL_H ? t('overnight.rises', { v: delta(rate) })
+        : rate <= -DRIFT_MGDL_H ? t('overnight.falls', { v: delta(rate) }) : t('overnight.stable', { v: delta(rate) });
     const dawn = r.secondHalf !== null && r.secondHalf - (r.firstHalf ?? 0) >= 20 ? t('overnight.dawn', { v: delta(r.secondHalf) }) : '';
     $('overnight-body')?.replaceChildren(
         stats(
             stat(t('overnight.cleanNights'), t('overnight.cleanOf', { clean: r.clean, total: r.nights }), outText(r)),
-            stat(t('overnight.change'), delta(r.medianChange), t('overnight.startEnd', { start: bg(r.meanStart), end: bg(r.meanEnd), unit: unitLabel() })),
+            stat(t('overnight.change'), t('overnight.perHour', { v: delta(rate) }), t('overnight.startEnd', { start: bg(r.meanStart), end: bg(r.meanEnd), unit: unitLabel() })),
             stat(t('overnight.halves'), `${delta(r.firstHalf)} · ${delta(r.secondHalf)}`, t('overnight.halvesHint')),
-            stat(t('overnight.risingFalling'), `${pct(r.rising)} · ${pct(r.falling)}`, t('overnight.risingFallingHint', { v: fmtBg(DRIFT_MGDL) })),
+            stat(t('overnight.risingFalling'), `${pct(r.rising)} · ${pct(r.falling)}`, t('overnight.risingFallingHint', { v: fmtBg(DRIFT_MGDL_H) })),
             stat(t('overnight.lowNights'), pct(r.lowNights), t('overnight.lowNightsHint', { limit: fmtBg(70) }))
         ),
         h('p', { className: 'mt' }, [trend, dawn, loop ? loopNote(loop, K('overnight.loop'), K('overnight.loopNoName')) : ''].filter(Boolean).join(' ')),
+        h('p', { className: 'hint mt' }, [t('overnight.window'), r.lateStarts ? t('overnight.lateStarts', { count: r.lateStarts }) : ''].filter(Boolean).join(' ')),
         nightList(r)
     );
     const theme = chartTheme();
@@ -199,7 +201,7 @@ function outText(r) {
 // Cada madrugada: usada (com a variação) ou fora (com o primeiro carboidrato ou bolus, ou o sensor)
 function nightList(r) {
     const time = ms => state.clock.timeLabel(ms);
-    const why = n => (n.clean ? delta(n.change)
+    const why = n => (n.clean ? (n.from > n.day ? t('overnight.since', { v: delta(n.perHour), time: time(n.from) }) : t('overnight.perHour', { v: delta(n.perHour) }))
         : n.meal ? t('overnight.reasonFood', { g: Math.round(n.meal.carbs), time: time(n.meal.at) })
             : n.dose ? t('overnight.reasonBolus', { u: dec(n.dose.insulin, n.dose.insulin % 1 ? 1 : 0), time: time(n.dose.at) })
                 : t('overnight.reasonSensor', { pct: dec(n.coverage * 100, 0) }));

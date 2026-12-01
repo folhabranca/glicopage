@@ -168,7 +168,7 @@
         </div>
 
         <section id="welcome" aria-label="Boas-vindas" class="card empty-state screen-only" data-i18n-attr="aria-label:ui.welcome.aria-label">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            <img class="empty-state__logo" src="icon.svg" alt="" width="64" height="64">
             <h2 class="card__title" data-i18n="ui.welcome.conecte-o-seu-nightscout">Conecte o seu Nightscout</h2>
             <p class="muted" data-i18n="ui.welcome.conecte-o-seu-nightscout-2">Conecte o seu Nightscout para ver a glicose em tempo real, o relatório e registrar no Careportal.</p>
             <p id="welcome-counter" class="hint hidden" data-i18n="ui.welcome-counter">O contador de carboidratos, abaixo, funciona sem conexão.</p>
@@ -518,7 +518,7 @@
 
             <div data-print-section="overnight" data-print-label="Madrugada e basal" id="overnight" class="card" data-i18n-attr="data-print-label:ui.printSection.overnight">
                 <h3 class="card__title" data-i18n="ui.overnight.madrugada-e-basal">Madrugada e basal</h3>
-                <p class="card__subtitle" data-i18n="ui.overnight.so-as-noites-sem">Só as noites sem comida nem bolus desde 21:00, de 00:00 a 06:00: o que muda na glicose vem da basal e do fígado.</p>
+                <p class="card__subtitle" data-i18n="ui.overnight.so-as-noites-sem">Só as noites sem comida nem bolus nas 3 h antes da análise, que começa 3 h depois do jantar (nunca antes de 00:00) e vai até 06:00: o que muda na glicose vem da basal e do fígado.</p>
                 <p id="overnight-needs" class="needs-line"></p>
                 <div id="overnight-body" class="mt"></div>
                 <div id="overnight-chart-wrap" class="custom-chart mt"><canvas id="overnight-chart" role="img" aria-label="Glicose típica da madrugada nas noites sem comida nem bolus" data-i18n-attr="aria-label:ui.overnight-chart.aria-label"></canvas></div>
@@ -717,6 +717,7 @@
                 <div id="sites-body" class="sites-body mt">
                     <div id="sites-map" class="site-map site-map--small"></div>
                     <div class="sites-info">
+                        <p id="sites-map-info" class="sites-map-info hidden" aria-live="polite"></p>
                         <p id="sites-suggest" class="sites-suggest"></p>
                         <ol id="sites-list" class="sites-list hidden"></ol>
                         <p id="sites-empty" class="hint hidden"></p>
@@ -727,7 +728,7 @@
                         </div>
                         <details class="disclosure">
                             <summary data-i18n="ui.sites-card.como-ler">Como ler</summary>
-                            <p class="hint mt" data-i18n="ui.sites-card.desde-00-00-o">Desde 00:00. O número é a ordem do dia; contorno tracejado: o próximo local sugerido, o que está há mais tempo sem uso. Trocar de região a cada dose evita a lipo-hipertrofia, que atrapalha a absorção.</p>
+                            <p class="hint mt" data-i18n="ui.sites-card.desde-00-00-o">Desde 00:00. O número é a ordem do dia; contorno tracejado: o próximo local sugerido, o que está há mais tempo sem uso. Amarelo: a mesma região duas vezes hoje. Toque numa região para ver quando ela foi usada. Trocar de região a cada dose evita a lipo-hipertrofia, que atrapalha a absorção.</p>
                         </details>
                     </div>
                 </div>

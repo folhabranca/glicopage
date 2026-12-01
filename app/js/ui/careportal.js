@@ -224,8 +224,25 @@ export function timeControl(inputId, onChange = () => {}) {
                 ctl.set(back > 0 ? Date.now() - back * MIN : null);
             });
         }
+        // Na virada de cada minuto, e não a cada 30 s: o campo mostra o minuto certo
+        const tick = () => {
+            clearTimeout(ctl.timer);
+            ctl.timer = setTimeout(() => { ctl.sync(); tick(); }, MIN - (Date.now() % MIN) + 50);
+        };
+        // O celular congela os timers da página em segundo plano (horas, até o dia seguinte): na volta,
+        // o campo mostraria o horário de quando a página abriu. Acerta ao voltar e antes de abrir o
+        // seletor, para um toque no campo nunca transformar o horário velho numa escolha.
+        const resume = () => {
+            if (document.visibilityState === 'hidden') return;
+            ctl.sync();
+            tick();
+        };
+        document.addEventListener('visibilitychange', resume);
+        window.addEventListener('pageshow', resume);
+        window.addEventListener('focus', resume);
+        for (const type of ['pointerdown', 'focus']) el.addEventListener(type, () => { if (!ctl.edited) ctl.sync(); });
         ctl.sync();
-        setInterval(ctl.sync, 30 * 1000);
+        tick();
     }
     return ctl;
 }

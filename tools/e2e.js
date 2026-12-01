@@ -211,7 +211,8 @@ async function tests(page) {
             app: document.querySelector('meta[name="apple-mobile-web-app-title"]').content, manifest: [manifest.name, manifest.short_name],
             footer: document.querySelector('.app-footer p').textContent.startsWith('GlicoPage ·'), api: typeof window.GlicoPage?.register === 'function' };`);
     check('nome GlicoPage e o mote "Sua glicose. Sua jornada." no título, no cabeçalho, no rodapé e no app instalado; a API dos relatórios extras atende pelos três nomes',
-        brand.title === 'GlicoPage' && brand.h1 === 'GlicoPage' && brand.tagline === 'Sua glicose. Sua jornada.' && brand.app === 'GlicoPage'
+        // conectado, o título leva a glicose na frente (tabGlance.js): "143 → · GlicoPage"
+        /^(?:[\d,.]+(?: \S)? · )?GlicoPage$/.test(brand.title) && brand.h1 === 'GlicoPage' && brand.tagline === 'Sua glicose. Sua jornada.' && brand.app === 'GlicoPage'
         && brand.manifest.join() === 'GlicoPage,GlicoPage' && brand.footer && brand.api, JSON.stringify(brand));
     // Token: preenchido pelo app, escondido; digitado ou colado, aparece e só se esconde 5 s depois da última tecla
     const reveal = await page.eval(`const f = $('conn-credential'); const saved = f.value; const start = f.type;

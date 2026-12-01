@@ -71,8 +71,9 @@ Deno.test('refeições: antes, pico, hora do pico, 2 h e 4 h; a próxima refeiç
     assert.equal(mealReport({ treatments: tr, readings: readings.filter(x => x.timeMs > start + 20 * MIN), startMs: at(0, 0), endMs: at(1, 0), clock }).responses.length, 0);
 });
 
-Deno.test('madrugada: só noites sem comida nem bolus desde 21:00 e com sensor; sobe, cai e alvorecer', () => {
-    // noite 1 (dia 1): sobe de 100 para 160, quase tudo depois das 03:00; noite 2 (dia 2): jantar às 22:00
+Deno.test('madrugada: janela de cada noite 3 h depois do último carboidrato ou bolus; sobe, cai e alvorecer', () => {
+    // noite 1 (dia 1): sobe de 100 para 160, quase tudo depois das 03:00; noite 2 (dia 2): jantar às 22:00,
+    // então a janela começa à 01:00
     const readings = [
         ...series(at(0, 20), at(1, 8), t => (t < at(1, 3) ? 100 : 100 + ((t - at(1, 3)) / (3 * HOUR)) * 60)),
         ...series(at(1, 20), at(2, 8), () => 120)
@@ -80,17 +81,26 @@ Deno.test('madrugada: só noites sem comida nem bolus desde 21:00 e com sensor; 
     const tr = [{ carbs: 50, created_at: iso(at(1, 22)) }, { insulin: 0.4, isSMB: true, created_at: iso(at(1, 2)) }];
     const r = overnightReport({ treatments: tr, readings, startMs: at(1, 0), endMs: at(2, 8), clock });
     assert.equal(r.nights, 2);
-    assert.equal(r.clean, 1);
-    assert.equal(r.skipped.food, 1);
-    assert.equal(r.medianChange, 60);
+    assert.equal(r.clean, 2);
+    assert.equal(r.lateStarts, 1);
+    assert.deepEqual(r.list.map(n => [n.from, n.perHour]), [[at(1, 0), 10], [at(2, 1), 0]]);
+    assert.equal(r.medianPerHour, 5);
+    // 00–03h só da noite que começa às 00:00; 03–06h das duas
     assert.equal(r.firstHalf, 0);
-    assert.equal(r.secondHalf, 60);
-    assert.equal(r.rising, 100);
-    assert.equal(r.curve[0].median, 100);
-    // o motivo de cada noite fora: o primeiro carboidrato ou bolus da janela
-    assert.deepEqual(r.all.map(n => [n.clean, n.meal?.carbs ?? null]), [[true, null], [false, 50]]);
-    const late = overnightReport({ treatments: [{ insulin: 2, created_at: iso(at(0, 22, 40)) }, { insulin: 1, created_at: iso(at(0, 23)) }], readings, startMs: at(1, 0), endMs: at(1, 8), clock });
-    assert.deepEqual([late.skipped.bolus, late.all[0].dose.insulin, late.all[0].dose.at], [1, 2, at(0, 22, 40)]);
+    assert.equal(r.secondHalf, 30);
+    assert.equal(r.rising, 50);
+    // a curva das 00:00 só tem a primeira noite; a das 01:00 em diante, as duas
+    assert.deepEqual([r.curve[0].n, r.curve[4].n], [1, 2]);
+    // jantar às 00:30 ou bolus às 02:00: sobram menos de 3 h, a noite fica de fora com o motivo
+    const late = overnightReport({ treatments: [{ insulin: 2, created_at: iso(at(1, 2)) }, { insulin: 1, created_at: iso(at(1, 3)) }, { insulin: 4, created_at: iso(at(0, 22, 40)) }], readings, startMs: at(1, 0), endMs: at(1, 8), clock });
+    assert.deepEqual([late.skipped.bolus, late.all[0].dose.insulin, late.all[0].dose.at], [1, 2, at(1, 2)]);
+    const food = overnightReport({ treatments: [{ carbs: 30, created_at: iso(at(1, 0, 30)) }], readings, startMs: at(1, 0), endMs: at(1, 8), clock });
+    assert.deepEqual([food.clean, food.skipped.food, food.all[0].meal.at], [0, 1, at(1, 0, 30)]);
+    // bolus exatamente às 00:00: começa às 03:00 (3 h, o mínimo) e entra
+    const midnight = overnightReport({ treatments: [{ insulin: 1, created_at: iso(at(1, 0)) }], readings, startMs: at(1, 0), endMs: at(1, 8), clock });
+    assert.deepEqual([midnight.clean, midnight.all[0].from], [1, at(1, 3)]);
+    // jantar às 20:30: 3 h antes de 00:00, a janela é a de sempre
+    assert.equal(overnightReport({ treatments: [{ carbs: 60, created_at: iso(at(0, 20, 30)) }], readings, startMs: at(1, 0), endMs: at(1, 8), clock }).all[0].from, at(1, 0));
     // sem leituras numa noite: fica de fora pelo sensor
     const gap = overnightReport({ treatments: [], readings: readings.filter(x => x.timeMs < at(1, 1) || x.timeMs > at(1, 4)), startMs: at(1, 0), endMs: at(1, 8), clock });
     assert.deepEqual([gap.clean, gap.skipped.sensor], [0, 1]);
@@ -214,5 +224,5 @@ Deno.test('madrugada: noite sem a leitura das 06:00 não puxa o "fim" para baixo
     for (let t = at(2, 0) - 3 * HOUR; t <= at(2, 5, 40); t += 5 * MIN) readings.push({ timeMs: t, val: 120 });
     const r = overnightReport({ treatments: [], readings, startMs: at(1, 0), endMs: at(2, 8), clock });
     assert.equal(r.clean, 2);
-    assert.deepEqual([Math.round(r.meanStart), Math.round(r.meanEnd), r.medianChange], [120, 110, -10]);
+    assert.deepEqual([Math.round(r.meanStart), Math.round(r.meanEnd), Math.round(r.medianPerHour * 6)], [120, 110, -10]);
 });

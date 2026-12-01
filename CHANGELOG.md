@@ -6,6 +6,19 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 ## Próxima versão
 
+### Relatório
+
+- **Madrugada e basal:** quem janta depois das 21:00 não perde mais a noite. Cada noite começa 3 h depois do último carboidrato ou bolus (nunca antes de 00:00) e vai até 06:00; só fica de fora quem comeu ou aplicou bolus depois de 00:00. A variação passa a ser por hora (5 mg/dL por hora equivale aos 30 em 6 h de antes), e a lista de cada noite mostra a hora em que a análise começou.
+
+### Tempo real
+
+- **Glicose na aba do navegador:** no computador, o título da aba mostra a glicose e a seta ("128 → · GlicoPage"), e o ícone da aba, o número na cor da faixa. Continua em dia com a aba em segundo plano (uma consulta pequena por minuto). Leitura com mais de 15 min aparece como "—", com o ícone cinza.
+
+### Careportal
+
+- **Horário do registro:** com a página aberta há horas (ou desde ontem), o campo ficava no horário de quando ela abriu, porque o celular congela os timers em segundo plano. Agora ele se acerta quando a página volta à tela e antes de abrir o seletor, e muda na virada de cada minuto. Um horário escolhido por você continua como estava.
+- **Locais de hoje:** a região usada ontem não fica mais amarela no mapa; o amarelo é só a mesma região duas vezes hoje. Tocar numa região mostra quando ela foi usada, também no celular, onde a dica do mouse não aparecia.
+
 ### Dados de outros apps
 
 - **Juggluco:** a dose marcada como insulina lenta ("Long-Acting") conta como basal da caneta mesmo quando o rótulo não é o nome da insulina (por exemplo, "Basal"). Antes ela virava bolus na insulina ativa, na previsão e na insulina do dia.

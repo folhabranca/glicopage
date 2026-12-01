@@ -52,10 +52,12 @@ const BODY = [
     ['rect', { x: 154, y: 106, width: 19, height: 68, rx: 7 }], ['rect', { x: 177, y: 106, width: 19, height: 68, rx: 7 }]
 ];
 
-// opts: { selected, uses, now, suggested, marks: { site: texto }, repeats: Set, onPick }
-// Com onPick, cada região é um botão (Tab, Enter e Espaço); sem, é só para ver.
-export function bodyMap({ selected = null, uses = {}, now = Date.now(), suggested = null, marks = {}, repeats = new Set(), onPick = null, label }) {
-    const root = svg('svg', { viewBox: '0 0 240 192', class: `body-map${onPick ? ' body-map--pick' : ''}`, role: onPick ? 'group' : 'img', 'aria-label': label });
+// opts: { selected, uses, now, suggested, marks: { site: texto }, repeats: Set, onPick, onInfo, showRecent }
+// Com onPick, cada região é um botão (Tab, Enter e Espaço) que escolhe o local. Com onInfo (mapa só
+// para ver), tocar numa região chama onInfo(site, texto): no celular não há o `title` do mouse.
+// info: a região já tocada (fica destacada). showRecent: pinta as regiões usadas nos últimos REPEAT_DAYS dias (aviso na hora de escolher).
+export function bodyMap({ selected = null, uses = {}, now = Date.now(), suggested = null, marks = {}, repeats = new Set(), onPick = null, onInfo = null, info = null, showRecent = true, label }) {
+    const root = svg('svg', { viewBox: '0 0 240 192', class: `body-map${onPick ? ' body-map--pick' : onInfo ? ' body-map--info' : ''}`, role: onPick || onInfo ? 'group' : 'img', 'aria-label': label });
     for (const [tag, attrs] of BODY) root.append(svg(tag, { ...attrs, class: 'body-map__body' }));
     for (const site of SITES) {
         const [x, y, w, hgt] = REGIONS[site];
@@ -63,7 +65,7 @@ export function bodyMap({ selected = null, uses = {}, now = Date.now(), suggeste
         const used = uses[site];
         const cls = [
             site === selected && 'is-selected', site === suggested && 'is-suggested',
-            days !== null && 'is-recent', marks[site] && 'is-marked', repeats.has(site) && 'is-repeat'
+            showRecent && days !== null && 'is-recent', marks[site] && 'is-marked', repeats.has(site) && 'is-repeat', onInfo && site === info && 'is-info'
         ].filter(Boolean).join(' ');
         const usedText = used ? t('sites.usedAgo', { ago: ago(used, now) }) : t('sites.neverUsed');
         const name = `${siteText(site)} — ${usedText}${site === suggested ? ` — ${t('sites.suggestedShort')}` : ''}`;
@@ -71,13 +73,20 @@ export function bodyMap({ selected = null, uses = {}, now = Date.now(), suggeste
             svg('title', {}, name),
             svg('rect', { x, y, width: w, height: hgt, rx: 4 }),
             marks[site] ? svg('text', { x: x + w / 2, y: y + hgt / 2, 'dominant-baseline': 'central', 'text-anchor': 'middle' }, marks[site]) : null);
-        if (onPick) {
-            Object.entries({ role: 'button', tabindex: '0', 'aria-label': name, 'aria-pressed': String(site === selected) }).forEach(([k, v]) => g.setAttribute(k, v));
-            g.addEventListener('click', () => onPick(site));
+        const act = onPick ? () => onPick(site) : onInfo ? () => {
+            root.querySelectorAll('.is-info').forEach(el => el.classList.remove('is-info'));
+            g.classList.add('is-info');
+            onInfo(site, name);
+        } : null;
+        if (act) {
+            const attrs = { role: 'button', tabindex: '0', 'aria-label': name };
+            if (onPick) attrs['aria-pressed'] = String(site === selected);
+            Object.entries(attrs).forEach(([k, v]) => g.setAttribute(k, v));
+            g.addEventListener('click', act);
             g.addEventListener('keydown', e => {
                 if (e.key !== 'Enter' && e.key !== ' ') return;
                 e.preventDefault();
-                onPick(site);
+                act();
             });
         }
         root.append(g);
@@ -197,6 +206,14 @@ const careRuns = sequencer();
 
 export const pickedSite = () => pickSite;
 
+// A região tocada no mapa de hoje e o texto dela (no celular não há a dica do mouse)
+let infoSite = null;
+function showInfo(site, text) {
+    infoSite = site && text ? site : null;
+    setText('sites-map-info', infoSite ? text : '');
+    show('sites-map-info', Boolean(infoSite));
+}
+
 // O card "Locais de hoje": o mapa com a ordem do dia, a lista, a sugestão e as doses sem local
 function paintToday() {
     const card = $('sites-card');
@@ -222,7 +239,11 @@ function paintToday() {
         marks[site] = list.map(d => d.n).join('·');
         if (list.length > 1) repeats.add(site);
     }
-    $('sites-map')?.replaceChildren(bodyMap({ uses, now, suggested, marks, repeats, label: t('sites.todayMapLabel') }));
+    // Sem o amarelo dos últimos dias: o card é só de hoje, e o amarelo aqui é o "2× hoje". O uso
+    // recente fica na sugestão, no aviso ao escolher e no texto de cada região (tocar ou passar o mouse).
+    const map = bodyMap({ uses, now, suggested, marks, repeats, showRecent: false, info: infoSite, onInfo: showInfo, label: t('sites.todayMapLabel') });
+    $('sites-map')?.replaceChildren(map);
+    showInfo(infoSite, infoSite ? map.querySelector(`[data-site="${infoSite}"] title`)?.textContent : '');
     // A ordem do dia, em texto (o mapa sozinho não diz a hora nem a dose)
     const rows = Object.entries(today.bySite).flatMap(([site, list]) => list.map(d => ({ ...d, site }))).sort((a, b) => a.n - b.n);
     $('sites-list')?.replaceChildren(...rows.map(d => h('li', { className: repeats.has(d.site) ? 'tone-warn' : '' },
