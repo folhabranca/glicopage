@@ -4,7 +4,9 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
-## Próxima versão
+## 0.014 — 03/12/2026
+
+O relatório volta a contar todas as leituras quando o intervalo do sensor muda no período, e o número no ícone da aba fica maior.
 
 ### Tempo real
 
