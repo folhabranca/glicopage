@@ -6,6 +6,11 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 ## Próxima versão
 
+### Tempo real
+
+- **Ícone da aba em gota:** a glicose no ícone da aba aparece numa gota, como a do logo, na cor da faixa, em vez de um quadrado. O número fica no corpo redondo da gota, quase do mesmo tamanho de antes.
+- **Faixa da estimativa pela situação de agora:** a faixa pelo hábito passa a usar só os momentos dos últimos 14 dias parecidos com agora: sem bolus nem carboidrato nas 3 h antes (ou com), na mesma parte do dia e com a glicose estável (ou mexendo). Num teste com 90 dias reais, em 90 min, sem nada agindo a faixa foi de 80 para 69 mg/dL (na madrugada, de 80 para 61), e depois de um bolus de 80 para 89, sempre com a glicose dentro dela cerca de 8 em cada 10 vezes. A frase embaixo do gráfico diz quais momentos entraram.
+
 ### Relatório
 
 - **Perto do glicosímetro, em palavras:** o "±15/15", sigla dos estudos de precisão e sem unidade, vira "Perto do glicosímetro" (ou "longe"), com a regra escrita na unidade escolhida: até 15 mg/dL de diferença abaixo de 100, ou até 15% a partir de 100.

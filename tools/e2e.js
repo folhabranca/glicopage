@@ -1230,8 +1230,9 @@ async function tests(page) {
         && habit.detailShown && /^Sem carboidratos registrados, a estimativa segue o que a glicose costuma fazer neste horário nos últimos 14 dias\./.test(habit.detail)
         && !/IOB/.test(habit.detail)
         // a faixa e o erro vêm da própria estimativa refeita nos 14 dias (habitSkill); e a de 30 min atrás comparada com agora
-        && /Faixa: nos últimos 14 dias, em 90 min a glicose ficou de \d+ abaixo a \d+ acima desta estimativa/.test(habit.detail)
-        && /errou em média \d+ mg\/dL em 30 min e \d+ mg\/dL em 60 min \(\d+ testes\)/.test(habit.detail)
+        // pelos instantes dos 14 dias parecidos com agora (sem nada agindo, parte do dia, tendência) quando há o bastante
+        && /Faixa: nos (últimos 14 dias|momentos dos últimos 14 dias parecidos com agora \([^)]+\)), em 90 min a glicose ficou de \d+ abaixo a \d+ acima desta estimativa/.test(habit.detail)
+        && /(Nos últimos 14 dias|Nesses momentos), esta estimativa errou em média \d+ mg\/dL em 30 min e \d+ mg\/dL em 60 min \(\d+ testes\)/.test(habit.detail)
         && /Há 30 min, a estimativa para agora era \d+ mg\/dL/.test(habit.detail) && habit.band.every(n => n > 10) && habit.projection > 10
         && Date.now() - oldest > 13.5 * 86400000, JSON.stringify({ ...habit, requests: habitLog.length, days: (Date.now() - oldest) / 86400000 }));
 

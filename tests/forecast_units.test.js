@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { scheduleValueAt, activeProfile, basalByHour, devicePrediction, localForecast, carbsUnlogged, forecastBand, dailyPattern, habitForecast, HABIT_BAND, habitSkill, devicePredictionNear } from '../app/js/forecast.js';
+import { scheduleValueAt, activeProfile, basalByHour, devicePrediction, localForecast, carbsUnlogged, forecastBand, dailyPattern, habitForecast, HABIT_BAND, habitSkill, devicePredictionNear, situationSkill } from '../app/js/forecast.js';
 import { setUnits, fmtBg, fromDisplay, toDisplay, rangeLabel, fmtDelta, normalizeUnits, parseDecimal } from '../app/js/units.js';
 
 const MIN = 60 * 1000;
@@ -209,4 +209,32 @@ Deno.test('devicePredictionNear: a previsão do loop feita perto do horário ped
     assert.equal(devicePredictionNear(ds, at).points[0].val, 120);
     assert.equal(devicePredictionNear(ds, at + 30 * MIN).points[0].val, 200);
     assert.equal(devicePredictionNear(ds, at + 15 * MIN), null);
+});
+
+Deno.test('situationSkill: faixa só com os instantes parecidos com agora, soltando filtros quando faltam', async () => {
+    const { makeClock } = await import('../app/js/clock.js');
+    const clock = makeClock('America/Recife');
+    const start = Date.UTC(2026, 10, 1, 3); // 00:00 em Recife
+    const DAY = 24 * 60 * MIN;
+    // madrugada plana em 110; às 13:00 um almoço sem registro (sobe até ~200 e volta em 3 h), com bolus;
+    // o horário do almoço varia de um dia para outro, então o hábito erra muito à tarde
+    const meals = Array.from({ length: 14 }, (_, d) => start + d * DAY + (12 * 60 + (d % 5) * 30) * MIN);
+    const valAt = ms => {
+        const meal = meals.find(m => ms >= m && ms < m + 3 * 60 * MIN);
+        return meal ? 110 + 90 * Math.sin(Math.PI * (ms - meal) / (3 * 60 * MIN)) : 110;
+    };
+    const readings = Array.from({ length: 14 * 288 }, (_, i) => ({ timeMs: start + i * 5 * MIN, val: Math.round(valAt(start + i * 5 * MIN)) }));
+    const skill = habitSkill(readings, { clock, events: meals });
+    assert.ok(skill?.records.length > 500);
+    const night = situationSkill(skill, { quiet: true, minute: 3 * 60, slope: 0 });
+    const afternoon = situationSkill(skill, { quiet: false, minute: 14 * 60, slope: 2 });
+    assert.ok(night.filters.includes('quiet') && night.filters.includes('part'), JSON.stringify(night.filters));
+    const w = r => r.band[90].hi - r.band[90].lo;
+    assert.ok(w(night) < w(skill) / 2, `madrugada ${w(night)} × todos ${w(skill)}`);
+    assert.ok(w(afternoon) > w(night), `tarde ${w(afternoon)} × madrugada ${w(night)}`);
+    // sem os tratamentos, a insulina sai da comparação
+    assert.ok(!situationSkill(skill, { quiet: null, minute: 3 * 60, slope: 0 }).filters.includes('quiet'));
+    // poucos instantes parecidos: solta filtros até ter o mínimo
+    assert.ok(situationSkill(skill, { quiet: true, minute: 3 * 60, slope: 0 }, { min: 600 }).filters.length < 2);
+    assert.equal(situationSkill(null, { quiet: true, minute: 0, slope: 0 }), null);
 });

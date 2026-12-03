@@ -1,7 +1,7 @@
 // Gráficos do Tempo real: glicose das últimas 3, 6, 12 ou 24 h com a projeção e as marcas de bolus e
 // carboidratos, e a basal programada do dia. Cálculo em liveChart.js.
 import { RANGES, LIMITS } from '../config.js';
-import { basalByHour, devicePrediction, devicePredictionNear, localForecast, habitForecast, carbsUnlogged, forecastBand, HABIT_BAND, HABIT_DAYS } from '../forecast.js';
+import { basalByHour, devicePrediction, devicePredictionNear, localForecast, habitForecast, carbsUnlogged, forecastBand, situationSkill, QUIET_MS, STABLE_SLOPE, HABIT_BAND, HABIT_DAYS } from '../forecast.js';
 import { livePattern, liveSkill } from './livePattern.js';
 import { fmtBg, unitLabel, dec, decAuto, plainNumber, toDisplay, isMmol } from '../units.js';
 import { $, local, setText, show, chartTheme } from '../dom.js';
@@ -202,7 +202,9 @@ export function renderForecast(last) {
     // últimas horas (8 em cada 10 vezes ficou dentro dela). A previsão do loop vem sem faixa.
     // Pelo hábito, a faixa vem de quanto a própria estimativa errou nos últimos 14 dias (habitSkill);
     // até essa conta sair, ou com a estimativa com IOB/COB, de como a glicose variou nas últimas horas
-    const skill = byHabit ? liveSkill(state.client, state.clock) : null;
+    const allSkill = byHabit ? liveSkill(state.client, state.clock) : null;
+    // só com os instantes parecidos com agora (sem nada agindo, mesma parte do dia, glicose estável)
+    const skill = allSkill && (situationSkill(allSkill, situationNow(last.treatments, newest, forecast.slope)) ?? { ...allSkill, filters: [] });
     const band = fromDevice ? null : skill?.band ?? forecastBand(allReadings, byHabit ? HABIT_BAND : {});
     // A estimativa feita há 30 min, pelo mesmo método, até agora: mostra se dá para confiar na de agora
     const past = pastForecast({ last, allReadings, newest, fromDevice, byHabit, pattern });
@@ -358,9 +360,15 @@ export function renderForecast(last) {
         const v = { min: past.minutes, value: fmtBg(past.predicted), actual: fmtBg(newest.val), diff: fmtBg(Math.abs(diff)), unit: unitLabel() };
         lines.push(Math.abs(diff) < 1 ? t('live.pastSame', v) : diff > 0 ? t('live.pastBelow', v) : t('live.pastAbove', v));
     }
-    if (b) lines.push(skill?.band ? t('live.bandNoteSkill', { lo: fmtBg(Math.abs(b.lo)), hi: fmtBg(b.hi), min: minutes, days: HABIT_DAYS })
-        : t('live.bandNote', { lo: fmtBg(Math.abs(b.lo)), hi: fmtBg(b.hi), min: minutes }));
-    if (skill) lines.push(t('live.habitSkill', { days: HABIT_DAYS, e30: fmtBg(skill.mae[30]), e60: fmtBg(skill.mae[60]), unit: unitLabel(), count: skill.origins }));
+    const like = skill?.filters?.length ? likeText(skill.filters, situationNow(last.treatments, newest, forecast.slope)) : '';
+    if (b) {
+        const v = { lo: fmtBg(Math.abs(b.lo)), hi: fmtBg(b.hi), min: minutes, days: HABIT_DAYS, like };
+        lines.push(!skill?.band ? t('live.bandNote', v) : like ? t('live.bandNoteLike', v) : t('live.bandNoteSkill', v));
+    }
+    if (skill) {
+        const v = { days: HABIT_DAYS, e30: fmtBg(skill.mae[30]), e60: fmtBg(skill.mae[60]), unit: unitLabel(), count: skill.origins };
+        lines.push(like ? t('live.habitSkillLike', v) : t('live.habitSkill', v));
+    }
     setDetail(lines);
 }
 
@@ -745,4 +753,28 @@ function pastForecast({ last, allReadings, newest, fromDevice, byHabit, pattern 
     const end = points.reduce((b, p) => (!b || Math.abs(p.timeMs - newest.timeMs) < Math.abs(b.timeMs - newest.timeMs) ? p : b), null);
     if (!end || Math.abs(end.timeMs - newest.timeMs) > 2.5 * MIN) return null;
     return { points, predicted: end.val, minutes: Math.round((newest.timeMs - at) / MIN) };
+}
+
+// A situação de agora, para a faixa pelos instantes parecidos: sem bolus (fora os microbolus do loop)
+// nem carboidrato nas 3 h antes, o minuto do dia no fuso do paciente e a tendência (mg/dL por min).
+// Sem os tratamentos (não vieram), a insulina fica de fora da comparação.
+function situationNow(treatments, newest, slope) {
+    const at = newest.timeMs;
+    const quiet = !Array.isArray(treatments) ? null : !treatments.some(tr => {
+        const when = Date.parse(tr.created_at) || Number(tr.mills);
+        const dose = Number(tr.insulin) > 0 && !(tr.isSMB === true || /smb/i.test(tr.type || ''));
+        return (dose || Number(tr.carbs) > 0) && when <= at && at - when <= QUIET_MS;
+    });
+    const p = state.clock.parts(at);
+    return { quiet, minute: p.hour * 60 + p.minute, slope };
+}
+
+// "sem bolus nem carboidrato nas 3 h antes, mesma parte do dia, glicose estável"
+function likeText(filters, now) {
+    const parts = {
+        quiet: now.quiet ? t('live.likeQuiet') : t('live.likeActive'),
+        part: t('live.likePart'),
+        stable: Math.abs(now.slope) <= STABLE_SLOPE ? t('live.likeStable') : t('live.likeMoving')
+    };
+    return filters.map(f => parts[f]).join(', ');
 }

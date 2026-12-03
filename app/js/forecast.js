@@ -168,6 +168,7 @@ export function localForecast({ readings, iob = 0, cob = 0, isf = null, cr = nul
 // ---------- Refeições sem registro e incerteza ----------
 
 const HOUR = 60 * MIN;
+const DAY_MS = 24 * HOUR;
 const doseTime = tr => Date.parse(tr?.created_at ?? tr?.timestamp) || Number(tr?.mills) || Number(tr?.date);
 const bolusOf = tr => (Number(tr?.insulin) > 0 && !tr.isSMB && tr.type !== 'SMB' ? Number(tr.insulin) : 0);
 
@@ -300,7 +301,7 @@ export function forecastBand(readings, { horizonMin = 90, stepMin = 5, minPairs 
 // entrar na pergunta. Daí saem o erro médio em cada horizonte e a faixa em que a glicose real ficou
 // 8 em cada 10 vezes (do 10º ao 90º percentil do erro), no lugar da faixa genérica de forecastBand.
 // Puro. { origins, mae: { [m]: mg/dL }, band: { [m]: { lo, hi } } } ou null com poucos instantes.
-export function habitSkill(readings, { clock, everyMin = 30, horizonMin = 90, stepMin = 5, tolMs = 2.5 * MIN, minOrigins = 60, lowQ = HABIT_BAND.lowQ, highQ = HABIT_BAND.highQ } = {}) {
+export function habitSkill(readings, { clock, events = null, everyMin = 30, horizonMin = 90, stepMin = 5, tolMs = 2.5 * MIN, minOrigins = 60, lowQ = HABIT_BAND.lowQ, highQ = HABIT_BAND.highQ } = {}) {
     const rd = (Array.isArray(readings) ? readings : []).filter(r => r?.val > 0 && isFinite(r.timeMs)).sort((a, b) => a.timeMs - b.timeMs);
     if (rd.length < 3 || !clock) return null;
     const times = rd.map(r => r.timeMs);
@@ -361,6 +362,15 @@ export function habitSkill(readings, { clock, everyMin = 30, horizonMin = 90, st
     const errors = {};
     for (let m = stepMin; m <= horizonMin; m += stepMin) errors[m] = [];
     let origins = 0;
+    // a situação de cada instante testado, para a faixa só com os parecidos com agora (situationSkill)
+    const records = [];
+    const evs = Array.isArray(events) ? [...events].filter(isFinite).sort((a, b) => a - b) : null;
+    const quietAt = at => {
+        if (!evs) return null;
+        let lo = 0, hi = evs.length;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (evs[mid] <= at) lo = mid + 1; else hi = mid; }
+        return lo === 0 || at - evs[lo - 1] > QUIET_MS;
+    };
     const first = times[0] + SLOPE_WINDOW_MIN * MIN;
     const end = times[times.length - 1] - horizonMin * MIN;
     for (let at = Math.ceil(first / (everyMin * MIN)) * everyMin * MIN; at <= end; at += everyMin * MIN) {
@@ -374,20 +384,70 @@ export function habitSkill(readings, { clock, everyMin = 30, horizonMin = 90, st
         // sem padrão naquele horário (menos de 3 dias), a estimativa é outra: não entra na conta
         if (!f?.usedPattern) continue;
         origins++;
+        const rec = { minute: Math.floor((((localOf(times[k]) % DAY_MS) + DAY_MS) % DAY_MS) / MIN), quiet: quietAt(times[k]), slope: f.slope, err: {} };
         for (const p of f.points.slice(1)) {
             const m = Math.round((p.timeMs - times[k]) / MIN);
             const j = errors[m] ? near(p.timeMs) : -1;
-            if (j >= 0) errors[m].push(rd[j].val - p.val);
+            if (j >= 0) {
+                errors[m].push(rd[j].val - p.val);
+                rec.err[m] = rd[j].val - p.val;
+            }
         }
+        records.push(rec);
     }
     if (origins < minOrigins) return null;
+    const summary = errorSummary(errors, { min: minOrigins / 2, lowQ, highQ });
+    return summary && { origins, ...summary, records };
+}
+
+// Erro médio e faixa (percentis) de listas de erros por horizonte; null se algum horizonte tem menos de `min`
+function errorSummary(errors, { min, lowQ, highQ }) {
     const mae = {}, band = {};
-    for (const [m, list] of Object.entries(errors)) {
-        if (list.length < minOrigins / 2) return null;
-        list.sort((a, b) => a - b);
+    for (const [m, raw] of Object.entries(errors)) {
+        if (raw.length < min) return null;
+        const list = [...raw].sort((a, b) => a - b);
         const q = x => list[Math.min(list.length - 1, Math.floor(x * list.length))];
         mae[m] = list.reduce((a, e) => a + Math.abs(e), 0) / list.length;
         band[m] = { lo: Math.min(0, q(lowQ)), hi: Math.max(0, q(highQ)) };
     }
-    return { origins, mae, band };
+    return { mae, band };
+}
+
+// Faixa só com os instantes dos 14 dias parecidos com agora: sem bolus nem carboidrato nas 3 h antes
+// (como agora, ou com, como agora), na mesma parte do dia (±3 h) e com a glicose estável (como agora,
+// ou mexendo). A faixa de todos os instantes juntos mistura as horas depois de comer: larga demais
+// quando não há nada agindo e estreita demais logo depois de um bolus. No teste com 90 dias reais
+// (canetas, quase sem carboidrato registrado), em 90 min, sem nada agindo: de 80 para 69 mg/dL, na
+// madrugada de 80 para 61, e com bolus nas 3 h antes de 80 para 89, sempre com a glicose dentro 8 em
+// cada 10 vezes (antes, 85 a 91% num caso e 76% no outro). `now`: { quiet, minute, slope }.
+// Puro. { origins, mae, band, filters: ['quiet'|'part'|'stable'] } ou null.
+export const QUIET_MS = 3 * 60 * MIN;
+export const PART_MIN = 3 * 60;
+export const STABLE_SLOPE = 1; // mg/dL por minuto, como a seta "estável"
+export const SITUATION_MIN = 40;
+export function situationSkill(skill, now, { min = SITUATION_MIN, lowQ = HABIT_BAND.lowQ, highQ = HABIT_BAND.highQ } = {}) {
+    const records = skill?.records;
+    if (!Array.isArray(records) || !now) return null;
+    const stable = v => Math.abs(v) <= STABLE_SLOPE;
+    const tests = {
+        quiet: r => now.quiet !== null && now.quiet !== undefined && r.quiet !== null && r.quiet === now.quiet,
+        part: r => { const d = Math.abs(r.minute - now.minute) % 1440; return Math.min(d, 1440 - d) <= PART_MIN; },
+        stable: r => isFinite(now.slope) && stable(r.slope) === stable(now.slope)
+    };
+    const hasQuiet = now.quiet !== null && now.quiet !== undefined;
+    // do mais parecido ao menos: sem instantes suficientes, sai a parte do dia, depois a insulina, e a
+    // tendência por último (no teste com 90 dias reais, separar estável de mexendo foi o que deixou a
+    // faixa certa com a glicose mudando: dentro 8 em 10 vezes em 30 min, contra 6,5 sem ele)
+    const orders = [['quiet', 'part', 'stable'], ['quiet', 'stable'], ['stable'], ['quiet', 'part'], ['quiet'], []]
+        .map(list => list.filter(k => k !== 'quiet' || hasQuiet))
+        .filter((list, i, all) => all.findIndex(o => o.join() === list.join()) === i);
+    for (const filters of orders) {
+        const subset = records.filter(r => filters.every(k => tests[k](r)));
+        if (subset.length < min) continue;
+        const errors = {};
+        for (const r of subset) for (const [m, e] of Object.entries(r.err)) (errors[m] ??= []).push(e);
+        const summary = errorSummary(errors, { min: min / 2, lowQ, highQ });
+        if (summary) return { origins: subset.length, ...summary, filters };
+    }
+    return null;
 }

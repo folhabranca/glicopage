@@ -41,16 +41,18 @@ function textOn(hex) {
 
 export const STALE_COLOR = '#6b7280';
 
-// Ícone da aba em SVG: um quadrado arredondado na cor da faixa com o número (ou "—" quando antiga).
-// A fonte diminui com o número de caracteres (mmol/L tem vírgula: "10,4").
+// Ícone da aba em SVG: uma gota (a do logo) na cor da faixa com o número no corpo dela (ou "—" quando
+// antiga). A gota ocupa o quadrado todo e o corpo redondo tem 28 de largura em 32: o número perde pouco
+// para o quadrado de antes. A fonte diminui com o número de caracteres (mmol/L tem vírgula: "10,4").
+export const DROP_PATH = 'M16 0S2 11.6 2 18a14 14 0 0 0 28 0C30 11.6 16 0 16 0Z';
 export function glanceIcon(g, color) {
     const fill = g.state === 'fresh' ? color : STALE_COLOR;
     const text = g.state === 'fresh' ? g.value : '—';
-    const size = text.length <= 2 ? 22 : text.length === 3 ? 17.5 : 13;
+    const size = text.length <= 2 ? 19 : text.length === 3 ? 15.5 : 12;
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
-        + `<rect width="32" height="32" rx="7" fill="${fill}"/>`
-        + `<text x="16" y="17" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif" font-size="${size}" font-weight="800" `
-        + `letter-spacing="-1" text-anchor="middle" dominant-baseline="central" fill="${textOn(fill)}">${text.replace(/[<&]/g, '')}</text></svg>`;
+        + `<path d="${DROP_PATH}" fill="${fill}"/>`
+        + `<text x="16" y="19.5" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif" font-size="${size}" font-weight="800" `
+        + `letter-spacing="-0.8" text-anchor="middle" dominant-baseline="central" fill="${textOn(fill)}">${text.replace(/[<&]/g, '')}</text></svg>`;
 }
 
 export const iconHref = svg => `data:image/svg+xml,${encodeURIComponent(svg)}`;
