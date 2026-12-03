@@ -4,7 +4,9 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
-## Próxima versão
+## 0.012 — 03/12/2026
+
+A previsão do Tempo real mostra quanto acerta, a qualidade do sensor passa a olhar um sensor de cada vez, e o gráfico com buraco de leituras e o horário do Careportal deixam de enganar.
 
 ### Tempo real
 
