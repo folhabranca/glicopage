@@ -793,6 +793,7 @@ export default {
     'careportal.timeFuture': 'La hora está en el futuro: elija una hora hasta ahora.',
     'careportal.confirmOld': 'El registro quedará con la hora {when}, hace más de 24 h. ¿Guardar de todos modos?',
     'careportal.timePast': 'Hora del registro: {when} ({ago}).',
+    'careportal.timeBackToNow': 'La hora elegida ({when}) no se guardó y volvió a ahora.',
     'careportal.timePastDose': 'La dosis cuenta en la insulina activa solo por el tiempo que le queda, y el loop (AAPS) también lee este registro.',
     'careportal.timeZone': 'Hora en la zona horaria del paciente ({tz}).',
     'careportal.savedAt': '✓ Guardado en Nightscout, con la hora {when}.',

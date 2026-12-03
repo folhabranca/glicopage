@@ -794,6 +794,7 @@ export default {
     'careportal.timeFuture': 'L’heure est dans le futur : choisissez une heure jusqu’à maintenant.',
     'careportal.confirmOld': 'L’enregistrement sera daté du {when}, il y a plus de 24 h. Enregistrer quand même ?',
     'careportal.timePast': 'Heure de l’enregistrement : {when} ({ago}).',
+    'careportal.timeBackToNow': 'L’heure choisie ({when}) n’a pas été enregistrée et revient à maintenant.',
     'careportal.timePastDose': 'La dose ne compte dans l’insuline active que pour le temps qui lui reste, et la boucle (AAPS) lit aussi cet enregistrement.',
     'careportal.timeZone': 'Heure du fuseau horaire du patient ({tz}).',
     'careportal.savedAt': '✓ Enregistré dans Nightscout, daté du {when}.',

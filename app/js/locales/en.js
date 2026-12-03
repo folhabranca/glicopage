@@ -793,6 +793,7 @@ export default {
     'careportal.timeFuture': 'The time is in the future: choose a time up to now.',
     'careportal.confirmOld': 'The record will be dated {when}, more than 24 h ago. Save anyway?',
     'careportal.timePast': 'Record time: {when} ({ago}).',
+    'careportal.timeBackToNow': 'The chosen time ({when}) was not saved and went back to now.',
     'careportal.timePastDose': 'The dose counts toward insulin on board only for the time it has left, and the loop (AAPS) also reads this record.',
     'careportal.timeZone': 'Time in the patient’s time zone ({tz}).',
     'careportal.savedAt': '✓ Saved to Nightscout, dated {when}.',

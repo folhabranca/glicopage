@@ -181,6 +181,7 @@ export default {
     'careportal.sensorSaved': '✓ Troca de sensor registada.',
     'careportal.confirmOld': 'O registo fica com a hora {when}, há mais de 24 h. Gravar mesmo assim?',
     'careportal.timePast': 'Hora do registo: {when} ({ago}).',
+    'careportal.timeBackToNow': 'A hora escolhida ({when}) não foi gravada e voltou para agora.',
     'careportal.timePastDose': 'A dose conta na insulina ativa só pelo tempo que ainda falta, e o loop (AAPS) também lê este registo.',
     'careportal.savedAt': '✓ Gravado no Nightscout, com a hora {when}.',
     'careportal.confirmSensorAt': 'Registar no Nightscout que um sensor novo foi colocado em {when}?',

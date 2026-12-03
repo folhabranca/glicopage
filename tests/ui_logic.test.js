@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { evaluate } from '../app/js/ui/monitor.js';
-import { buildTreatment, treatmentGlucoseMgdl, checkTreatment, timeInputValue, parseTimeInput, checkTime } from '../app/js/ui/careportal.js';
+import { buildTreatment, treatmentGlucoseMgdl, checkTreatment, timeInputValue, parseTimeInput, checkTime, choiceFromInput, choiceExpired, CHOICE_HIDDEN_MS } from '../app/js/ui/careportal.js';
 import { makeClock } from '../app/js/clock.js';
 import { extractMetabolic, dbSpace } from '../app/js/ui/status.js';
 import { portion, totals, searchFoods, FOODS } from '../app/js/ui/carbs.js';
@@ -227,4 +227,17 @@ Deno.test('careportal: horário do registro no fuso do paciente, sem futuro, e c
     assert.ok(checkTime(now + 10 * 60 * 1000, now).error);
     assert.ok(checkTime(NaN, now).error);
     assert.match(checkTime(at - 2 * 24 * 3600 * 1000, now, '21/11/2026 12:30').confirm, /21\/11\/2026 12:30/);
+});
+
+Deno.test('Careportal: horário confirmado no minuto atual não vira escolha; escolha esquecida expira', () => {
+    // o seletor do celular confirmado sem mudar nada devolve o minuto atual
+    assert.equal(choiceFromInput('2026-12-03T07:30', '2026-12-03T07:30'), false);
+    assert.equal(choiceFromInput('2026-12-03T07:15', '2026-12-03T07:30'), true);
+    assert.equal(choiceFromInput('', '2026-12-03T07:30'), false);
+    // a escolha só cai depois de mais de 30 min com a página escondida
+    const now = Date.UTC(2026, 11, 3, 10);
+    assert.equal(choiceExpired(null, now), false);
+    assert.equal(choiceExpired(now - CHOICE_HIDDEN_MS, now), false);
+    assert.equal(choiceExpired(now - CHOICE_HIDDEN_MS - 1, now), true);
+    assert.equal(choiceExpired(now - 10 * 60 * 60 * 1000, now), true);
 });

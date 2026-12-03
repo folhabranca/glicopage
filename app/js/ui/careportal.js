@@ -193,8 +193,17 @@ export function checkTime(ms, now, label = '') {
 
 // Campo de horário (o do formulário e o do contador de carboidratos): acompanha o relógio enquanto
 // ninguém mexe nele. Os atalhos (botões data-time-back, em minutos) ficam no mesmo bloco .treat-time.
+// Escolha de horário que vale: o seletor do celular confirmado sem mudar nada devolve o minuto atual,
+// e isso não é escolher um horário (o campo continua acompanhando o relógio)
+export const choiceFromInput = (value, nowValue) => Boolean(value) && value !== nowValue;
+// Um horário escolhido e não gravado é descartado quando a página volta depois de mais de 30 min
+// escondida: escolhido à noite, não deve gravar o registro da manhã no horário da noite
+export const CHOICE_HIDDEN_MS = 30 * MIN;
+export const choiceExpired = (hiddenAt, now) => hiddenAt !== null && now - hiddenAt > CHOICE_HIDDEN_MS;
+
 export function timeControl(inputId, onChange = () => {}) {
-    const ctl = { edited: false };
+    const ctl = { edited: false, notice: null };
+    let hiddenAt = null;
     const input = () => $(inputId);
     ctl.chosen = () => (ctl.edited ? parseTimeInput(state.clock, input()?.value) : Date.now());
     ctl.sync = () => {
@@ -207,6 +216,7 @@ export function timeControl(inputId, onChange = () => {}) {
     };
     // instante escolhido (ms), ou null para voltar ao relógio
     ctl.set = ms => {
+        ctl.notice = null;
         ctl.edited = ms !== null && isFinite(ms);
         if (ctl.edited && input()) input().value = timeInputValue(state.clock, ms);
         ctl.sync();
@@ -215,7 +225,8 @@ export function timeControl(inputId, onChange = () => {}) {
     const el = input();
     if (el) {
         el.addEventListener('input', () => {
-            ctl.edited = Boolean(el.value);
+            ctl.notice = null;
+            ctl.edited = choiceFromInput(el.value, timeInputValue(state.clock, Date.now()));
             onChange();
         });
         for (const btn of el.closest('.treat-time')?.querySelectorAll('[data-time-back]') ?? []) {
@@ -233,7 +244,16 @@ export function timeControl(inputId, onChange = () => {}) {
         // o campo mostraria o horário de quando a página abriu. Acerta ao voltar e antes de abrir o
         // seletor, para um toque no campo nunca transformar o horário velho numa escolha.
         const resume = () => {
-            if (document.visibilityState === 'hidden') return;
+            if (document.visibilityState === 'hidden') {
+                hiddenAt ??= Date.now();
+                return;
+            }
+            if (ctl.edited && choiceExpired(hiddenAt, Date.now())) {
+                const old = ctl.chosen();
+                ctl.edited = false;
+                ctl.notice = isFinite(old) ? t('careportal.timeBackToNow', { when: state.clock.dateTimeLabel(old) }) : null;
+            }
+            hiddenAt = null;
             ctl.sync();
             tick();
         };
@@ -262,7 +282,7 @@ function renderTimeHint() {
     if (!el) return;
     const ms = chosenTime();
     const edited = timeEdited();
-    const parts = [];
+    const parts = formTime?.notice ? [formTime.notice] : [];
     if (edited && isFinite(ms) && Date.now() - ms >= MIN) parts.push(t('careportal.timePast', { ago: ago(ms), when: state.clock.dateTimeLabel(ms) }));
     if (edited && isFinite(ms) && Date.now() - ms >= 5 * MIN && $('treat-insulin')?.value.trim()) parts.push(t('careportal.timePastDose'));
     if (state.clock.timeZone && state.clock.timeZone !== browserZone()) parts.push(t('careportal.timeZone', { tz: state.clock.timeZone }));
