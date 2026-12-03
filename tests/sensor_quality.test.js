@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { detectCompressions, withoutCompressions, wearDayOf, byWearDay, meterComparison, annotate } from '../app/js/stats.js';
+import { detectCompressions, withoutCompressions, wearDayOf, byWearDay, meterComparison, sensorsInPeriod, MIN_MARD_PAIRS, annotate } from '../app/js/stats.js';
 
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
@@ -215,4 +215,36 @@ Deno.test('compressão: degrau a partir de um nível estável continua sinalizad
     const c = detectCompressions(r);
     assert.equal(c.length, 1);
     assert.equal(c[0].baseline, 112.5);
+});
+
+Deno.test('glicosímetro × sensor por sensor: só os do período, o atual em destaque, MARD só com 10+', () => {
+    const H = 60 * 60 * 1000, D = 24 * H;
+    const t0 = Date.UTC(2026, 10, 1, 12);
+    // trocas: antes do período (já no corpo no 1º dia), no meio, e uma que terminou bem antes
+    const old = t0 - 30 * D, s1 = t0 - 3 * D, s2 = t0 + 8 * D;
+    const startMs = t0, endMs = t0 + 13 * D, now = endMs + H;
+    const pair = (at, diff, within15 = Math.abs(diff) <= 15) => ({ timeMs: at, meter: 100, sensor: 100 + diff, diff, ard: Math.abs(diff), within15 });
+    const pairs = [
+        pair(t0 + 1 * D, 5), pair(t0 + 2 * D, -10),
+        ...Array.from({ length: 10 }, (_, i) => pair(t0 + 3 * D + i * H, 4)),
+        pair(s2 + 1 * D, 2), pair(s2 + 2 * D, -30), pair(s2 + 3 * D, -40)
+    ];
+    const list = sensorsInPeriod([s2, old, s1, s1], pairs, { startMs, endMs, now });
+    assert.deepEqual(list.map(s => s.start), [s1, s2], 'o que terminou antes do período fica de fora');
+    const [prev, cur] = list;
+    assert.equal(prev.current, false);
+    assert.equal(prev.end, s2);
+    assert.equal(prev.days, 11);
+    assert.equal(prev.count, 12);
+    assert.equal(prev.within, 12);
+    assert.ok(isFinite(prev.mard), `MARD com ${MIN_MARD_PAIRS}+`);
+    assert.equal(cur.current, true);
+    assert.equal(cur.count, 3);
+    assert.ok(Number.isNaN(cur.mard), 'MARD escondido com 3');
+    assert.equal(cur.recentOff, 2);
+    assert.equal(cur.attention, true);
+    // período que acabou há mais de um dia: nenhum é o atual
+    assert.ok(sensorsInPeriod([s1, s2], pairs, { startMs, endMs, now: endMs + 3 * D }).every(s => !s.current));
+    // uma só fora entre as 3 últimas: sem destaque
+    assert.equal(sensorsInPeriod([s2], [pair(s2 + H, -30), pair(s2 + 2 * H, 3), pair(s2 + 3 * H, 1)], { startMs, endMs, now })[0].attention, false);
 });

@@ -566,14 +566,20 @@ async function tests(page) {
         for (let i = 0; i < 100 && $('sum-days').textContent !== '30'; i++) await wait(100);
         await wait(500);
         const rows = [...document.querySelectorAll('#wear-days tbody tr')].map(tr => [...tr.children].map(td => td.textContent));
-        const day = n => rows.find(r => r[0] === 'Dia ' + n);
         const num = t => parseFloat(String(t).replace(/[^0-9.,+−-]/g, '').replace('−', '-').replace(',', '.'));
         return {
             compressions: num(document.querySelector('#compression-summary .custom-stat-value').textContent),
             compressionRows: document.querySelectorAll('#compression-episodes tbody tr').length,
             wearDays: rows.length,
-            bias1: day(1) && num(day(1)[6]), bias4: day(4) && num(day(4)[6]), bias9: day(9) && num(day(9)[6]),
-            meterCount: num(document.querySelector('#meter-summary .custom-stat-value')?.textContent),
+            wearCols: rows[0]?.length,
+            meter: {
+                current: /^Sensor atual: desde .+ \\(dia \\d+\\)$/.test(document.querySelector('#meter-summary .custom-section-title')?.textContent || ''),
+                summary: [...document.querySelectorAll('#meter-summary > p')].map(p => p.textContent).find(t => /^Neste sensor|^Só 1 comparação|^Nenhuma ponta/.test(t)) || '',
+                previous: [...document.querySelectorAll('#meter-summary .custom-section-title')].some(t => t.textContent === 'Sensores anteriores no período'),
+                sensorRows: [...document.querySelectorAll('#meter-summary .custom-table-wrap')].at(-1)?.querySelectorAll('tbody tr').length ?? 0,
+                mard: [...([...document.querySelectorAll('#meter-summary .custom-table-wrap')].at(-1)?.querySelectorAll('tbody td:last-child') ?? [])].map(td => td.textContent),
+                hint: /O MARD aparece só com 10 ou mais/.test($('meter-summary').textContent)
+            },
             insight: $('findings-attention').textContent.includes('compressão')
         };`);
     const weekly = await page.eval(`
@@ -596,7 +602,9 @@ async function tests(page) {
             badge: document.body.textContent.includes('extra') && !!document.querySelector('.custom-report-badge')
         };`);
     check('hipoglicemias no cartão de eventos (sem cartão duplicado nem selo "extra")', merged.hypoChart && merged.hypoRows > 0 && !merged.oldCard && !merged.badge, JSON.stringify(merged));
-    check('glicosímetro × sensor revela sensor mais baixo no dia 1 e após o dia 7', sq.meterCount > 0 && sq.bias1 < sq.bias4 && sq.bias9 < sq.bias4, JSON.stringify({ d1: sq.bias1, d4: sq.bias4, d9: sq.bias9 }));
+    check('glicosímetro × sensor por sensor: o atual em destaque, os anteriores do período em linhas, MARD só com 10+ comparações; por dia de uso sem as colunas do glicosímetro',
+        sq.wearCols === 5 && sq.meter.current && sq.meter.summary && sq.meter.previous && sq.meter.sensorRows >= 2
+            && sq.meter.mard.every(v => v === '—' || /^\d+,\d%$/.test(v)) && sq.meter.hint, JSON.stringify({ cols: sq.wearCols, ...sq.meter }));
     await page.eval(`document.querySelector('#period-buttons [data-days="7"]').click(); for (let i = 0; i < 100 && $('sum-days').textContent !== '7'; i++) await wait(100);`);
 
     // Insulina e carboidratos (o simulador tem totais conhecidos: basal 23,2, bolus 17,1 com 0,6 de SMB, 150 g)
@@ -1050,7 +1058,7 @@ async function tests(page) {
             label: $('forecast-chart').getAttribute('aria-label') };`);
     check('gráfico ao vivo: 3 h pelo tempo, escala que segue a glicose, bolus e carboidratos marcados',
         live.xType === 'linear' && live.spanMin >= 175 && live.spanMin <= 180 && live.yMin >= 40 && live.yMax <= 260 && live.yMax >= 200 && live.yMin % 20 === 0
-        && live.sets.join() === 'Leituras,Faixa da estimativa,Faixa da estimativa,Projeção,Bolus,Carboidratos' && /bolus e \d+ registros de carboidratos/.test(live.label), JSON.stringify(live));
+        && live.sets.join() === 'Leituras,Faixa da estimativa,Faixa da estimativa,Projeção,Estimativa de 30 min atrás,Bolus,Carboidratos' && /bolus e \d+ registros de carboidratos/.test(live.label), JSON.stringify(live));
 
     // Insulina dos bolus: num gráfico só, embaixo da glicose e no mesmo eixo de tempo, a ativa (U, eixo
     // à esquerda) e a ação (U/h, eixo à direita), cada eixo na cor da sua curva; os dois gráficos
@@ -1211,7 +1219,7 @@ async function tests(page) {
     await page.goto(SITE);
     // (lembrando a conexão, como estava: os testes seguintes abrem a página já conectada)
     const habit = await page.eval(`${CONNECT(NS, true)} $('nav-live').click();
-        for (let i = 0; i < 80 && !/nos últimos 14 dias/.test($('forecast-detail').textContent); i++) await wait(100);
+        for (let i = 0; i < 100 && !/testes\\)/.test($('forecast-detail').textContent); i++) await wait(100);
         const chart = Chart.getChart($('forecast-chart'));
         return { note: $('forecast-note').textContent, detail: $('forecast-detail').textContent, detailShown: !$('forecast-detail').classList.contains('hidden'), noteH: $('forecast-note').getBoundingClientRect().height, band: chart.data.datasets.filter(d => /Faixa/.test(d.label)).map(d => d.data.length),
             projection: chart.data.datasets.find(d => d.label === 'Projeção')?.data.length };`);
@@ -1220,10 +1228,14 @@ async function tests(page) {
     await fetch(`${NS}/__control?noLoop=0&noCarbs=0`);
     await page.goto(SITE);
     await page.eval(`${CONNECT(NS, true)} $('nav-live').click(); await wait(1500);`);
-    check('tempo real sem carboidratos registrados: estimativa pelo hábito (padrão de 14 dias buscado à parte), numa linha só com a faixa; como foi feita, em "Como ler o gráfico"',
+    check('tempo real sem carboidratos registrados: estimativa pelo hábito (padrão de 14 dias buscado à parte), numa linha só com a faixa; como foi feita, quanto erra nos 14 dias e a de 30 min atrás, em "Como ler o gráfico"',
         /^Estimativa pelo hábito — em 90 min: \d+ mg\/dL \(faixa \d+–\d+\)$/.test(habit.note) && habit.noteH < 30
         && habit.detailShown && /^Sem carboidratos registrados, a estimativa segue o que a glicose costuma fazer neste horário nos últimos 14 dias\./.test(habit.detail)
-        && !/IOB/.test(habit.detail) && /Faixa: em 90 min/.test(habit.detail) && habit.band.every(n => n > 10) && habit.projection > 10
+        && !/IOB/.test(habit.detail)
+        // a faixa e o erro vêm da própria estimativa refeita nos 14 dias (habitSkill); e a de 30 min atrás comparada com agora
+        && /Faixa: nos últimos 14 dias, em 90 min a glicose ficou de \d+ abaixo a \d+ acima desta estimativa/.test(habit.detail)
+        && /errou em média \d+ mg\/dL em 30 min e \d+ mg\/dL em 60 min \(\d+ testes\)/.test(habit.detail)
+        && /Há 30 min, a estimativa para agora era \d+ mg\/dL/.test(habit.detail) && habit.band.every(n => n > 10) && habit.projection > 10
         && Date.now() - oldest > 13.5 * 86400000, JSON.stringify({ ...habit, requests: habitLog.length, days: (Date.now() - oldest) / 86400000 }));
 
     // Careportal: insulina negativa não grava; dose grande pede confirmação (aqui, recusada)

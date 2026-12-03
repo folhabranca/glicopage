@@ -82,34 +82,47 @@ export function basalByHour(basalSchedule) {
 
 // ---------- Previsão do sistema de loop ----------
 
-export function devicePrediction(deviceStatus, nowMs = Date.now()) {
-    for (const item of deviceStatus || []) {
-        // Loop (iOS)
-        const loopPred = item.loop && item.loop.predicted;
-        if (loopPred && Array.isArray(loopPred.values) && loopPred.values.length > 1) {
-            const start = Date.parse(loopPred.startDate);
-            if (isFinite(start) && nowMs - start < 30 * MIN) {
-                return {
-                    source: 'Loop',
-                    points: loopPred.values.map((v, i) => ({ timeMs: start + i * 5 * MIN, val: Math.round(v) }))
-                };
-            }
-        }
-        // OpenAPS / AAPS / Trio
-        const oa = item.openaps && (item.openaps.suggested || item.openaps.enacted);
-        const pred = oa && oa.predBGs;
-        if (pred) {
-            const series = pred.COB || pred.UAM || pred.IOB || pred.ZT;
-            const start = Date.parse(oa.deliverAt || oa.timestamp || item.created_at);
-            if (Array.isArray(series) && series.length > 1 && isFinite(start) && nowMs - start < 30 * MIN) {
-                return {
-                    source: pred.COB ? 'AAPS/OpenAPS (COB)' : pred.UAM ? 'AAPS/OpenAPS (UAM)' : 'AAPS/OpenAPS (IOB)',
-                    points: series.map((v, i) => ({ timeMs: start + i * 5 * MIN, val: Math.round(v) }))
-                };
-            }
+// A previsão de um registro do devicestatus: { source, start, points } ou null
+function predictionOf(item) {
+    // Loop (iOS)
+    const loopPred = item?.loop && item.loop.predicted;
+    if (loopPred && Array.isArray(loopPred.values) && loopPred.values.length > 1) {
+        const start = Date.parse(loopPred.startDate);
+        if (isFinite(start)) return { source: 'Loop', start, points: loopPred.values.map((v, i) => ({ timeMs: start + i * 5 * MIN, val: Math.round(v) })) };
+    }
+    // OpenAPS / AAPS / Trio
+    const oa = item?.openaps && (item.openaps.suggested || item.openaps.enacted);
+    const pred = oa && oa.predBGs;
+    if (pred) {
+        const series = pred.COB || pred.UAM || pred.IOB || pred.ZT;
+        const start = Date.parse(oa.deliverAt || oa.timestamp || item.created_at);
+        if (Array.isArray(series) && series.length > 1 && isFinite(start)) {
+            return {
+                source: pred.COB ? 'AAPS/OpenAPS (COB)' : pred.UAM ? 'AAPS/OpenAPS (UAM)' : 'AAPS/OpenAPS (IOB)',
+                start, points: series.map((v, i) => ({ timeMs: start + i * 5 * MIN, val: Math.round(v) }))
+            };
         }
     }
     return null;
+}
+
+// A previsão mais nova do loop, se tem menos de 30 min
+export function devicePrediction(deviceStatus, nowMs = Date.now()) {
+    for (const item of deviceStatus || []) {
+        const p = predictionOf(item);
+        if (p && nowMs - p.start < 30 * MIN) return { source: p.source, points: p.points };
+    }
+    return null;
+}
+
+// A previsão que o loop fez perto de `at` (até `tolMs` de diferença): a de 30 min atrás, para comparar
+export function devicePredictionNear(deviceStatus, at, tolMs = 5 * MIN) {
+    let best = null;
+    for (const item of deviceStatus || []) {
+        const p = predictionOf(item);
+        if (p && Math.abs(p.start - at) <= tolMs && (!best || Math.abs(p.start - at) < Math.abs(best.start - at))) best = p;
+    }
+    return best && { source: best.source, points: best.points };
 }
 
 // ---------- Estimativa local ----------
@@ -278,4 +291,103 @@ export function forecastBand(readings, { horizonMin = 90, stepMin = 5, minPairs 
         out[m] = { lo: Math.min(0, q(lowQ)), hi: Math.max(0, q(highQ)) };
     }
     return out;
+}
+
+// ---------- Quanto a estimativa pelo hábito acerta com os dados desta pessoa ----------
+//
+// Roda a estimativa em instantes passados (um a cada `everyMin` min dos últimos dias) e compara com o
+// que a glicose fez de fato. Cada dia é testado com o padrão dos outros dias, para a resposta não
+// entrar na pergunta. Daí saem o erro médio em cada horizonte e a faixa em que a glicose real ficou
+// 8 em cada 10 vezes (do 10º ao 90º percentil do erro), no lugar da faixa genérica de forecastBand.
+// Puro. { origins, mae: { [m]: mg/dL }, band: { [m]: { lo, hi } } } ou null com poucos instantes.
+export function habitSkill(readings, { clock, everyMin = 30, horizonMin = 90, stepMin = 5, tolMs = 2.5 * MIN, minOrigins = 60, lowQ = HABIT_BAND.lowQ, highQ = HABIT_BAND.highQ } = {}) {
+    const rd = (Array.isArray(readings) ? readings : []).filter(r => r?.val > 0 && isFinite(r.timeMs)).sort((a, b) => a.timeMs - b.timeMs);
+    if (rd.length < 3 || !clock) return null;
+    const times = rd.map(r => r.timeMs);
+    // índice da leitura mais perto de `ms` (até tolMs), ou -1
+    const near = ms => {
+        let lo = 0, hi = rd.length - 1;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (times[mid] < ms) lo = mid + 1;
+            else hi = mid;
+        }
+        const best = [lo - 1, lo].filter(k => k >= 0 && k < rd.length).sort((a, b) => Math.abs(times[a] - ms) - Math.abs(times[b] - ms))[0];
+        return best !== undefined && Math.abs(times[best] - ms) <= tolMs ? best : -1;
+    };
+    // O padrão do dia (como dailyPattern: mediana a ±30 min do horário, com 3 dias ou mais), sem o dia
+    // do instante previsto. Contagem por valor em cada faixa de 5 min: tirar um dia da conta é
+    // descontar as leituras dele, sem refazer as medianas (com sensor de 1 min, 14 dias em ~50 ms).
+    const SLOT = 5, SLOTS = 1440 / SLOT, REACH = Math.round(HABIT_WINDOW_MIN / SLOT), VMAX = 600;
+    let offsetAt = null; // hora local = UTC + deslocamento do fuso (do 1º horário; o horário de verão muda pouco a conta)
+    const localOf = ms => {
+        if (offsetAt === null) {
+            const p = clock.parts(ms);
+            offsetAt = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(ms / MIN) * MIN;
+        }
+        return ms + offsetAt;
+    };
+    const dayOf = ms => Math.floor(localOf(ms) / (24 * 60 * MIN));
+    const slotOf = ms => Math.floor((((localOf(ms) % (24 * 60 * MIN)) + 24 * 60 * MIN) % (24 * 60 * MIN)) / (SLOT * MIN));
+    const bySlot = Array.from({ length: SLOTS }, () => []); // [{ day, v }]
+    for (const r of rd) bySlot[slotOf(r.timeMs)].push({ day: dayOf(r.timeMs), v: Math.max(0, Math.min(VMAX, Math.round(r.val))) });
+    const windowOf = s => Array.from({ length: 2 * REACH + 1 }, (_, k) => bySlot[(s + k - REACH + SLOTS) % SLOTS]);
+    const totals = [], dayCount = [];
+    for (let s = 0; s < SLOTS; s++) {
+        const hist = new Uint32Array(VMAX + 1);
+        const days = new Map();
+        for (const list of windowOf(s)) for (const x of list) { hist[x.v]++; days.set(x.day, (days.get(x.day) ?? 0) + 1); }
+        totals.push(hist);
+        dayCount.push(days);
+    }
+    const cache = new Map();
+    const leaveOut = (day, s) => {
+        const key = day * SLOTS + s;
+        if (cache.has(key)) return cache.get(key);
+        const days = dayCount[s];
+        let value = null;
+        if (days.size - (days.has(day) ? 1 : 0) >= HABIT_MIN_DAYS) {
+            const hist = totals[s].slice();
+            let n = 0;
+            for (const c of hist) n += c;
+            for (const list of windowOf(s)) for (const x of list) if (x.day === day) { hist[x.v]--; n--; }
+            const k = Math.floor(n / 2); // como medianOf: o elemento do meio da lista ordenada
+            for (let v = 0, acc = 0; v <= VMAX; v++) { acc += hist[v]; if (acc > k) { value = v; break; } }
+        }
+        cache.set(key, value);
+        return value;
+    };
+    const pattern = ms => leaveOut(dayOf(ms), slotOf(ms));
+    const errors = {};
+    for (let m = stepMin; m <= horizonMin; m += stepMin) errors[m] = [];
+    let origins = 0;
+    const first = times[0] + SLOPE_WINDOW_MIN * MIN;
+    const end = times[times.length - 1] - horizonMin * MIN;
+    for (let at = Math.ceil(first / (everyMin * MIN)) * everyMin * MIN; at <= end; at += everyMin * MIN) {
+        const k = near(at);
+        if (k < 0) continue;
+        let from = k;
+        while (from > 0 && times[from - 1] >= times[k] - SLOPE_WINDOW_MIN * MIN) from--;
+        const window = rd.slice(from, k + 1);
+        if (window.length < 3) continue;
+        const f = habitForecast({ readings: window, pattern });
+        // sem padrão naquele horário (menos de 3 dias), a estimativa é outra: não entra na conta
+        if (!f?.usedPattern) continue;
+        origins++;
+        for (const p of f.points.slice(1)) {
+            const m = Math.round((p.timeMs - times[k]) / MIN);
+            const j = errors[m] ? near(p.timeMs) : -1;
+            if (j >= 0) errors[m].push(rd[j].val - p.val);
+        }
+    }
+    if (origins < minOrigins) return null;
+    const mae = {}, band = {};
+    for (const [m, list] of Object.entries(errors)) {
+        if (list.length < minOrigins / 2) return null;
+        list.sort((a, b) => a - b);
+        const q = x => list[Math.min(list.length - 1, Math.floor(x * list.length))];
+        mae[m] = list.reduce((a, e) => a + Math.abs(e), 0) / list.length;
+        band[m] = { lo: Math.min(0, q(lowQ)), hi: Math.max(0, q(highQ)) };
+    }
+    return { origins, mae, band };
 }

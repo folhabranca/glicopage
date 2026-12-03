@@ -130,7 +130,8 @@ export async function runDiagnosis() {
         occasional(c, 'auth', 3 * HOUR_MS, () => c.request('/api/v1/verifyauth', fresh).then(r => (r.ok ? r.json() : Promise.reject(r.status)))),
         settle(c.getJson('/api/v1/entries/sgv.json?count=200', fresh)), // 3 h do gráfico, mesmo com sensor de 1 min
         occasional(c, 'dbsize', 3 * HOUR_MS, () => c.request('/api/v2/properties/dbsize', fresh).then(r => (r.ok ? r.json() : Promise.reject(r.status)))),
-        settle(c.getJson('/api/v1/devicestatus.json?count=6', fresh)),
+        // 12: a previsão do loop de 30 min atrás (para comparar com agora), mesmo com 2 registros a cada 5 min
+        settle(c.getJson('/api/v1/devicestatus.json?count=12', fresh)),
         settle(c.getJson('/api/v2/properties', fresh)),
         settle(c.getJson('/api/v1/profile.json')),
         settle(Promise.all([

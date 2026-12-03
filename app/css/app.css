@@ -291,6 +291,7 @@
     .swatch--faint { opacity: .2; }
     .swatch--area { background: color-mix(in srgb, var(--swatch) 30%, transparent); border-top: 2px solid var(--swatch); border-radius: 2px; }
     .swatch--dashed { background: none; border-top: 2px dashed var(--swatch); height: 0; width: 1rem; }
+    .swatch--dotted { background: none; border-top: 2px dotted var(--swatch); height: 0; width: 1rem; }
     .swatch--bolus { background: var(--accent); border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
     .swatch--dot { border-radius: 50%; }
     .swatch--carbs { background: var(--surface); border: 2px solid var(--text); border-radius: 50%; }

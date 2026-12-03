@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { scheduleValueAt, activeProfile, basalByHour, devicePrediction, localForecast, carbsUnlogged, forecastBand, dailyPattern, habitForecast, HABIT_BAND } from '../app/js/forecast.js';
+import { scheduleValueAt, activeProfile, basalByHour, devicePrediction, localForecast, carbsUnlogged, forecastBand, dailyPattern, habitForecast, HABIT_BAND, habitSkill, devicePredictionNear } from '../app/js/forecast.js';
 import { setUnits, fmtBg, fromDisplay, toDisplay, rangeLabel, fmtDelta, normalizeUnits, parseDecimal } from '../app/js/units.js';
 
 const MIN = 60 * 1000;
@@ -177,4 +177,36 @@ Deno.test('faixa da estimativa pelo hábito: do 10º ao 90º percentil (mais est
     const wide = forecastBand(readings);
     const narrow = forecastBand(readings, HABIT_BAND);
     assert.ok(narrow[60].hi <= wide[60].hi && narrow[60].lo >= wide[60].lo);
+});
+
+Deno.test('habitSkill: erro e faixa pelos dias desta pessoa, cada dia testado sem ele mesmo', async () => {
+    const { makeClock } = await import('../app/js/clock.js');
+    const clock = makeClock('America/Recife');
+    const start = Date.UTC(2026, 10, 1, 3); // 00:00 em Recife
+    // 14 dias iguais: uma onda de 100 a 180 por dia, de 5 em 5 min; o hábito prevê quase perfeito
+    const wave = ms => 140 + 40 * Math.sin((2 * Math.PI * ((ms - start) % (24 * 60 * MIN))) / (24 * 60 * MIN));
+    const same = Array.from({ length: 14 * 288 }, (_, i) => ({ timeMs: start + i * 5 * MIN, val: Math.round(wave(start + i * 5 * MIN)) }));
+    const s = habitSkill(same, { clock });
+    assert.ok(s && s.origins > 500, `instantes: ${s?.origins}`);
+    assert.ok(s.mae[30] < 5 && s.mae[90] < 10, JSON.stringify([s.mae[30], s.mae[90]]));
+    // com ruído de ±30 dia a dia, o erro cresce com o horizonte e a faixa abre
+    let seed = 7;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
+    const offsets = Array.from({ length: 14 }, () => rand() * 60);
+    const noisy = same.map((r, i) => ({ ...r, val: Math.round(r.val + offsets[Math.floor(i / 288)]) }));
+    const n = habitSkill(noisy, { clock });
+    assert.ok(n.mae[90] > n.mae[15], JSON.stringify([n.mae[15], n.mae[90]]));
+    assert.ok(n.band[90].lo < 0 && n.band[90].hi > 0 && n.band[90].hi - n.band[90].lo > n.band[15].hi - n.band[15].lo);
+    // poucos dias: sem padrão, sem conta
+    assert.equal(habitSkill(same.slice(0, 2 * 288), { clock }), null);
+    assert.equal(habitSkill([], { clock }), null);
+});
+
+Deno.test('devicePredictionNear: a previsão do loop feita perto do horário pedido', () => {
+    const at = Date.UTC(2026, 11, 3, 12);
+    const item = (min, first) => ({ openaps: { suggested: { deliverAt: new Date(at + min * MIN).toISOString(), predBGs: { IOB: [first, first + 5, first + 10] } } } });
+    const ds = [item(30, 200), item(5, 150), item(-1, 120)];
+    assert.equal(devicePredictionNear(ds, at).points[0].val, 120);
+    assert.equal(devicePredictionNear(ds, at + 30 * MIN).points[0].val, 200);
+    assert.equal(devicePredictionNear(ds, at + 15 * MIN), null);
 });

@@ -271,9 +271,13 @@ class NS(BaseHTTPRequestHandler):
             at = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(now / 1000))
             if CONTROL['noLoop']:  # só o celular com o app do sensor, sem loop
                 return self.j([{'device': 'xDrip', 'created_at': at, 'uploader': {'battery': 64}}])
+            # o mais novo e, como o AAPS, um a cada 5 min antes dele (a previsão de 30 min atrás)
+            older = [{'device': 'openaps://Pixel', 'created_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime((now - k * FIVE) / 1000)),
+                      'openaps': {'suggested': {'deliverAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime((now - k * FIVE) / 1000)),
+                                                'predBGs': {'IOB': [sgv(now - k * FIVE) - i for i in range(37)]}}}} for k in range(1, 8)]
             return self.j([{'device': '<b onmouseover=alert(1)>Pixel</b>', 'created_at': at, 'uploader': {'battery': 55 if bump else 18},
                             'openaps': {'suggested': {'deliverAt': at, 'reason': 'temp 1.4 U/h' if bump else 'no temp required',
-                                                      'predBGs': {'IOB': [sgv(now) + (2 * i if bump else -i) for i in range(37)]}}}}])
+                                                      'predBGs': {'IOB': [sgv(now) + (2 * i if bump else -i) for i in range(37)]}}}}] + older)
         if p == '/api/v3/devicestatus':
             # API v3 só com data e aparelho (uso do loop no relatório): status do loop a cada 5 min,
             # menos das 05:00 às 06:00 UTC (parada de 1 h por dia), e o do xDrip a cada 15 min

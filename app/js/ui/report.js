@@ -6,7 +6,7 @@ import { currentProfile } from './profile.js';
 import {
     normalizeEntries, dedupeReadings, detectInterval, summarize,
     reportPeriod, groupByDay, hourlyProfile, heatmapMatrix, cgmEvents, dayNightSummary, dataSufficiency,
-    detectCompressions, withoutCompressions, byWearDay, meterComparison, eventsPerWeek
+    detectCompressions, withoutCompressions, byWearDay, meterComparison, sensorsInPeriod, MIN_MARD_PAIRS, eventsPerWeek
 } from '../stats.js';
 import { fetchSensorContext } from '../sensorContext.js';
 import { fetchPeriodData } from '../periodData.js';
@@ -204,7 +204,7 @@ function renderReport() {
     drawCharts(summary, days, hourly);
     renderInsights(summary, hourly, sufficiency, events, compressions, withoutComp);
     renderPatterns(glucosePatterns({ events, days, clock: state.clock }));
-    renderSensorQuality(readings, summary, compressions, withoutComp);
+    renderSensorQuality(readings, summary, compressions, withoutComp, period);
     // O que existe no período além das leituras: os cartões que dependem disso dizem se dá para concluir
     const profileBasal = (activeProfile(state.lastProfiles)?.basal?.length ?? 0) > 0;
     state.lastInventory = dataInventory({
@@ -769,7 +769,7 @@ function renderHypoEpisodes(events) {
 const fmtRate = mgdl => (isMmol() ? dec(mgdl / MGDL_PER_MMOL, 2) : dec(mgdl, 1));
 
 // Cartão "Qualidade do Sensor": compressões, dia de uso e glicosímetro × sensor
-function renderSensorQuality(readings, summary, compressions, withoutComp) {
+function renderSensorQuality(readings, summary, compressions, withoutComp, period) {
     const u = unitLabel();
     const ctx = state.lastSensorContext || { sensorStarts: [], meters: [], available: false };
     const clock = state.clock;
@@ -793,7 +793,8 @@ function renderSensorQuality(readings, summary, compressions, withoutComp) {
                 [t('sensor.rate', { rate: fmtRate(Math.abs(c.dropRate)), unit: u }), 1], [t('time.minutes', { min: Math.round(c.durationMin) }), 1]])))]
         : []));
 
-    // 2. Por dia de uso
+    // 2. Por dia de uso: o padrão do sensor ao longo dos dias (leituras, média, baixas). A comparação
+    // com o glicosímetro fica por sensor (abaixo): por dia, com 1 ou 2 medições, misturava sensores.
     const meters = meterComparison(readings, ctx.meters, { sensorStarts: ctx.sensorStarts });
     const days = byWearDay(readings, ctx.sensorStarts);
     $('wear-days')?.replaceChildren(!ctx.available
@@ -801,26 +802,63 @@ function renderSensorQuality(readings, summary, compressions, withoutComp) {
         : !days.length
             ? empty(t('sensor.noChanges'))
             : table(
-                [[t('sensor.wearDay')], [t('dist.readings'), 1], [t('dist.mean'), 1], [`< ${fmtBg(RANGES.low)}`, 1], [`< ${fmtBg(RANGES.veryLow)}`, 1], [t('sensor.meterCount'), 1],
-                    [t('sensor.bias'), 1], ['MARD', 1]],
-                days.map(d => {
-                    const p = meters.agg(meters.pairs.filter(x => x.wearDay === d.day));
-                    return tr([
-                        [t('sensor.dayN', { n: d.day })], [fmtInt(d.count), 1], [`${fmtBg(d.mean)} ${u}`, 1],
-                        [`${dec(d.pct.low + d.pct.veryLow, 1)}%`, 1], [`${dec(d.pct.veryLow, 1)}%`, 1],
-                        [String(p.count), 1],
-                        [p.count ? `${signed(p.bias)} ${u}` : '—', 1],
-                        [p.count ? `${dec(p.mard, 1)}%` : '—', 1]
-                    ]);
-                })));
+                [[t('sensor.wearDay')], [t('dist.readings'), 1], [t('dist.mean'), 1], [`< ${fmtBg(RANGES.low)}`, 1], [`< ${fmtBg(RANGES.veryLow)}`, 1]],
+                days.map(d => tr([
+                    [t('sensor.dayN', { n: d.day })], [fmtInt(d.count), 1], [`${fmtBg(d.mean)} ${u}`, 1],
+                    [`${dec(d.pct.low + d.pct.veryLow, 1)}%`, 1], [`${dec(d.pct.veryLow, 1)}%`, 1]
+                ]))));
 
-    // 3. Glicosímetro × sensor
-    const o = meters.overall;
-    $('meter-summary')?.replaceChildren(o.count
-        ? stats(
-            stat(t('sensor.comparisons'), String(o.count), t('sensor.comparisonsHint')),
-            stat(t('sensor.meanBias'), [`${signed(o.bias)} `, h('span', { className: 'metric__unit' }, u)], o.bias < 0 ? t('sensor.readsLower') : t('sensor.readsHigher')),
-            stat('MARD', `${dec(o.mard, 1)}%`),
-            stat('%15/15', `${dec(o.pct1515, 0)}%`))
-        : empty(t('sensor.noMeter')));
+    // 3. Glicosímetro × sensor, por sensor: o atual em destaque (está lendo bem?) e os anteriores do período
+    $('meter-summary')?.replaceChildren(...meterBlocks(meters, ctx, period, u, signed, empty, tr));
+}
+
+// Sentido da diferença em palavras: "2 mg/dL a mais" / "a menos"
+function biasText(v, u) {
+    const amount = `${fmtBg(Math.abs(v))} ${u}`;
+    return v >= 0 ? t('sensor.biasHigher', { v: amount }) : t('sensor.biasLower', { v: amount });
+}
+
+function meterBlocks(meters, ctx, period, u, signed, empty, tr) {
+    if (!meters.pairs.length) return [empty(t('sensor.noMeter'))];
+    const clock = state.clock;
+    const sensors = ctx.available ? sensorsInPeriod(ctx.sensorStarts, meters.pairs, { startMs: period.start, endMs: period.end, now: Date.now() }) : [];
+    const within = s => t('sensor.withinOf', { within: s.within, count: s.count });
+    const out = [];
+    // Sem troca registrada não há como separar: todas as comparações juntas, avisando
+    const placed = sensors.reduce((n, s) => n + s.count, 0);
+    if (!sensors.length || placed < meters.pairs.length) {
+        const rest = meters.pairs.filter(p => !sensors.some(s => p.timeMs >= s.start && (s.end === null || p.timeMs < s.end)));
+        const o = meters.agg(rest);
+        out.push(h('p', { className: 'hint' }, t('sensor.unassigned', { count: rest.length })),
+            stats(stat(t('sensor.comparisons'), String(o.count), t('sensor.comparisonsHint')),
+                stat(t('sensor.within15'), t('sensor.withinOf', { within: rest.filter(p => p.within15).length, count: rest.length })),
+                stat(t('sensor.meanBias'), [`${signed(o.bias)} `, h('span', { className: 'metric__unit' }, u)], o.bias < 0 ? t('sensor.readsLower') : t('sensor.readsHigher'))));
+    }
+    const current = sensors.find(s => s.current);
+    if (current) {
+        const day = Math.floor(current.days) + 1;
+        out.push(h('div', { className: 'custom-section-title' }, t('sensor.currentTitle', { when: clock.dateTimeLabel(current.start), day })));
+        if (!current.count) out.push(empty(t('sensor.currentNone')));
+        else {
+            out.push(h('p', {}, current.count === 1 ? t('sensor.currentOne', { bias: biasText(current.bias, u) })
+                : t('sensor.currentSummary', { within: within(current), bias: biasText(current.bias, u) })));
+            if (current.attention) out.push(h('p', { className: 'tone-warn sensor-attention' }, t('sensor.attention', { off: current.recentOff, recent: current.recent })));
+            out.push(table([[t('sensor.when')], [t('sensor.meter'), 1], [t('sensor.sensorCol'), 1], [t('sensor.diff'), 1], [t('sensor.within15')]],
+                current.pairs.slice(-10).reverse().map(p => h('tr', { className: p.within15 ? '' : 'tone-warn' },
+                    td(clock.dateTimeLabel(p.timeMs), false), td(`${fmtBg(p.meter)} ${u}`), td(`${fmtBg(p.sensor)} ${u}`),
+                    td(`${signed(p.diff)} ${u}`), td(p.within15 ? t('events.yes') : t('sensor.outside'), false)))));
+        }
+    }
+    const others = sensors.filter(s => !s.current).reverse();
+    if (others.length) {
+        out.push(h('div', { className: 'custom-section-title' }, current ? t('sensor.previousTitle') : t('sensor.periodTitle')),
+            table([[t('sensor.started')], [t('sensor.daysUsed'), 1], [t('sensor.comparisons'), 1], [t('sensor.within15'), 1], [t('sensor.meanBias'), 1], ['MARD', 1]],
+                others.map(s => tr([
+                    [clock.dateTimeLabel(s.start)], [dec(s.days, 1), 1], [String(s.count), 1],
+                    [s.count ? within(s) : '—', 1], [s.count ? `${signed(s.bias)} ${u}` : '—', 1],
+                    [isFinite(s.mard) ? `${dec(s.mard, 1)}%` : '—', 1]
+                ]))));
+    }
+    out.push(h('p', { className: 'hint' }, t('sensor.mardMin', { n: MIN_MARD_PAIRS })));
+    return out;
 }

@@ -8,6 +8,8 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 ### Tempo real
 
+- **Previsão que mostra quanto acerta:** uma linha pontilhada com a estimativa feita há 30 min, até agora, e uma frase comparando com a leitura ("Há 30 min, a estimativa para agora era 175 mg/dL; a leitura é 178, 3 acima"), pelo mesmo método de agora (loop, IOB/COB ou hábito).
+- **Estimativa pelo hábito calibrada com os seus dados:** a estimativa é refeita nos seus últimos 14 dias e comparada com o que a glicose fez. A faixa passa a vir desses erros reais, e embaixo do gráfico aparece o erro médio em 30 e 60 min.
 - **Gráfico com o sensor sem enviar por horas:** cada período começava na primeira leitura dentro dele, então, com um buraco longo, o de 6 h ficava igual ao de 3 h (só mudavam os rótulos). Agora o gráfico começa sempre 3, 6, 12 ou 24 h antes da leitura mais nova, e o buraco aparece vazio.
 
 ### Careportal
@@ -16,6 +18,8 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 ### Relatório
 
+- **Glicosímetro × sensor, por sensor:** em vez de juntar todos os sensores, o cartão mostra o sensor atual em destaque (dia de uso, quantas pontas de dedo ficaram dentro de ±15/15, a diferença média em palavras e a lista das medições), com um aviso em amarelo quando 2 das últimas 3 ficaram fora. Os sensores anteriores do período aparecem um por linha. O MARD só aparece com 10 ou mais comparações no sensor.
+- **Por dia de uso do sensor:** a tabela fica com leituras, média e tempo abaixo; as colunas do glicosímetro, que com uma ou duas medições por dia misturavam sensores, foram para a comparação por sensor.
 - **Rodízio dos locais:** a dica de cada região do mapa dizia "sem uso nos últimos 14 dias" em todas, mesmo com doses na tabela. Agora mostra as doses no período, a parte de cada região e o último uso, e no celular basta tocar na região para ler o texto.
 
 ## 0.011 — 01/12/2026

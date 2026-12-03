@@ -1,16 +1,17 @@
 // Padrão do dia para a estimativa pelo hábito do Tempo real (forecast.js, habitForecast): as
 // leituras dos últimos 14 dias, buscadas uma vez em segundo plano e refeitas a cada 6 h. Até
 // chegarem, a estimativa usa a mediana das leituras do dia. Fica só na memória da página.
+// Com as mesmas leituras, quanto a estimativa acertou nesses dias (habitSkill): o erro médio e a faixa.
 import { fetchEntries } from '../entries.js';
 import { normalizeEntries } from '../stats.js';
-import { dailyPattern, HABIT_DAYS } from '../forecast.js';
+import { dailyPattern, habitSkill, HABIT_DAYS } from '../forecast.js';
 import { onReset } from '../state.js';
 
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
 const MAX_AGE = 6 * 60 * MIN;
 
-let cache = null;   // { client, clock, at, pattern }
+let cache = null;   // { client, clock, at, pattern, skill }
 let loading = null; // client da busca em andamento
 
 // O padrão já calculado (ou null); começa a busca quando falta ou passou de 6 h, e chama `onReady`
@@ -20,6 +21,11 @@ export function livePattern(client, clock, onReady) {
     const fresh = cache && cache.client === client && cache.clock === clock;
     if ((!fresh || Date.now() - cache.at > MAX_AGE) && loading !== client) load(client, clock, onReady);
     return fresh ? cache.pattern : null;
+}
+
+// Quanto a estimativa pelo hábito acertou nos últimos 14 dias (ou null): só depois de livePattern carregar
+export function liveSkill(client, clock) {
+    return cache && cache.client === client && cache.clock === clock ? cache.skill ?? null : null;
 }
 
 async function load(client, clock, onReady) {
@@ -32,11 +38,12 @@ async function load(client, clock, onReady) {
             (s, e, count) => client.getJson(`/api/v1/entries/sgv.json?count=${count}&find[date][$gte]=${s}&find[date][$lte]=${e}`),
             start, end, { sliceMs: 2 * DAY, count: 2000, concurrency: 2 });
         if (loading !== client) return;
-        cache = { client, clock, at: Date.now(), pattern: dailyPattern(normalizeEntries(result.entries, clock), { clock }) };
+        const readings = normalizeEntries(result.entries, clock);
+        cache = { client, clock, at: Date.now(), pattern: dailyPattern(readings, { clock }), skill: habitSkill(readings, { clock }) };
         onReady?.();
     } catch (err) {
         // sem o padrão, a estimativa continua pela mediana do dia; tenta de novo em 6 h
-        if (loading === client) cache = { client, clock, at: Date.now(), pattern: cache?.client === client ? cache.pattern : null };
+        if (loading === client) cache = { client, clock, at: Date.now(), pattern: cache?.client === client ? cache.pattern : null, skill: cache?.client === client ? cache.skill : null };
         console.warn('[GlicoPage] padrão do dia indisponível:', err?.message || err);
     } finally {
         if (loading === client) loading = null;

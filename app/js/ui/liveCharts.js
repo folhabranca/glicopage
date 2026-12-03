@@ -1,15 +1,15 @@
 // Gráficos do Tempo real: glicose das últimas 3, 6, 12 ou 24 h com a projeção e as marcas de bolus e
 // carboidratos, e a basal programada do dia. Cálculo em liveChart.js.
 import { RANGES, LIMITS } from '../config.js';
-import { basalByHour, devicePrediction, localForecast, habitForecast, carbsUnlogged, forecastBand, HABIT_BAND, HABIT_DAYS } from '../forecast.js';
-import { livePattern } from './livePattern.js';
+import { basalByHour, devicePrediction, devicePredictionNear, localForecast, habitForecast, carbsUnlogged, forecastBand, HABIT_BAND, HABIT_DAYS } from '../forecast.js';
+import { livePattern, liveSkill } from './livePattern.js';
 import { fmtBg, unitLabel, dec, decAuto, plainNumber, toDisplay, isMmol } from '../units.js';
 import { $, local, setText, show, chartTheme } from '../dom.js';
 import { state } from '../state.js';
 import { replaceChart, pointColor, zonesPlugin, axisTitle, hourLabels, isNarrow, readoutTooltip, timedTooltip, timeCursor } from './charts.js';
 import { withAlpha } from '../palette.js';
 import { chartWindow, windowStart, liveRange, treatmentMarkers, markerGroups, tickStepMinutes, liveHours, gapLimit, withGaps } from '../liveChart.js';
-import { ago, bolusSeries, insulinActedFraction, currentActionWindow, pendingActionWindows, doseActionWindows, mergeSpans, CURVES } from '../today.js';
+import { ago, bolusSeries, insulinActedFraction, insulinOnBoard, carbsOnBoard, currentActionWindow, pendingActionWindows, doseActionWindows, mergeSpans, CURVES } from '../today.js';
 import { curveOptions, cobReady } from './insulinCurve.js';
 import { t, K } from '../i18n.js';
 
@@ -200,7 +200,12 @@ export function renderForecast(last) {
             });
     // Faixa em volta da estimativa local: como a glicose desta pessoa variou em cada intervalo nas
     // últimas horas (8 em cada 10 vezes ficou dentro dela). A previsão do loop vem sem faixa.
-    const band = fromDevice ? null : forecastBand(allReadings, byHabit ? HABIT_BAND : {});
+    // Pelo hábito, a faixa vem de quanto a própria estimativa errou nos últimos 14 dias (habitSkill);
+    // até essa conta sair, ou com a estimativa com IOB/COB, de como a glicose variou nas últimas horas
+    const skill = byHabit ? liveSkill(state.client, state.clock) : null;
+    const band = fromDevice ? null : skill?.band ?? forecastBand(allReadings, byHabit ? HABIT_BAND : {});
+    // A estimativa feita há 30 min, pelo mesmo método, até agora: mostra se dá para confiar na de agora
+    const past = pastForecast({ last, allReadings, newest, fromDevice, byHabit, pattern });
 
     const time = ms => state.clock.timeLabel(ms); // fuso do paciente, como o relatório
     // Leitura mais nova antiga (sensor ou celular parado): sem projeção. Ela partiria de um valor
@@ -266,6 +271,11 @@ export function renderForecast(last) {
                 {
                     id: 'projection', label: t('live.projection'), data: projected, borderColor: theme.series2, segment: segColor(theme.series2),
                     borderDash: [5, 5], borderWidth: 2.5, pointRadius: 0, tension: 0.3
+                },
+                {
+                    // a estimativa de 30 min atrás, até agora (fina e pontilhada: fica atrás da glicose)
+                    id: 'past', label: t('live.pastLabel', { min: past?.minutes ?? 30 }), data: staleData || !past ? [] : past.points.map(point),
+                    borderColor: withAlpha(theme.label, 0.85), borderDash: [2, 4], borderWidth: 2, pointRadius: 0, tension: 0.3
                 },
                 {
                     // contorno na cor do fundo: o triângulo descola da linha da glicose
@@ -343,7 +353,14 @@ export function renderForecast(last) {
     }
     // A IOB do loop pode vir só de basal temporária, sem bolus nos registros para dar a curva
     if (!fromDevice && forecast.usesProfile && iobNow > 0 && !forecast.insulinCurve) lines.push(t('live.roughCurve'));
-    if (b) lines.push(t('live.bandNote', { lo: fmtBg(Math.abs(b.lo)), hi: fmtBg(b.hi), min: minutes }));
+    if (past) {
+        const diff = newest.val - past.predicted;
+        const v = { min: past.minutes, value: fmtBg(past.predicted), actual: fmtBg(newest.val), diff: fmtBg(Math.abs(diff)), unit: unitLabel() };
+        lines.push(Math.abs(diff) < 1 ? t('live.pastSame', v) : diff > 0 ? t('live.pastBelow', v) : t('live.pastAbove', v));
+    }
+    if (b) lines.push(skill?.band ? t('live.bandNoteSkill', { lo: fmtBg(Math.abs(b.lo)), hi: fmtBg(b.hi), min: minutes, days: HABIT_DAYS })
+        : t('live.bandNote', { lo: fmtBg(Math.abs(b.lo)), hi: fmtBg(b.hi), min: minutes }));
+    if (skill) lines.push(t('live.habitSkill', { days: HABIT_DAYS, e30: fmtBg(skill.mae[30]), e60: fmtBg(skill.mae[60]), unit: unitLabel(), count: skill.origins }));
     setDetail(lines);
 }
 
@@ -697,4 +714,35 @@ export function initLiveCharts(redraw) {
         }
     };
     wire('#live-hours button', HOURS_KEY, 'hours');
+}
+
+// A estimativa que a página mostraria há 30 min (pelo mesmo método de agora), do início até a leitura
+// mais nova, e o valor que ela previa para agora. Com o loop, a previsão que ele mandou perto daquele
+// horário; com IOB/COB, a insulina e os carboidratos ativos calculados para aquele instante pelos
+// registros. null sem leitura perto de 30 min atrás ou sem previsão para comparar.
+const PAST_MIN = 30;
+function pastForecast({ last, allReadings, newest, fromDevice, byHabit, pattern }) {
+    const MIN = 60 * 1000;
+    const target = newest.timeMs - PAST_MIN * MIN;
+    const upTo = allReadings.filter(r => r.timeMs <= target + 2.5 * MIN);
+    const origin = upTo.at(-1);
+    if (!origin || target - origin.timeMs > 5 * MIN) return null;
+    const at = origin.timeMs;
+    const curve = curveOptions();
+    let f = null;
+    if (fromDevice) f = devicePredictionNear(last.deviceStatus, at);
+    else if (byHabit) f = habitForecast({ readings: chartWindow(upTo), history: upTo, pattern });
+    else {
+        const common = { deviceStatus: [], treatments: last.treatments, ...curve, fromServer: null, now: at };
+        f = localForecast({
+            readings: chartWindow(upTo), isf: last.profile?.isf, cr: last.profile?.cr,
+            iob: insulinOnBoard({ ...common, dia: last.profile?.dia }).iob ?? 0,
+            cob: carbsOnBoard({ ...common, profile: last.profile }).cob ?? 0,
+            insulinActed: insulinActedFraction({ treatments: last.treatments, dia: last.profile?.dia, ...curve, now: at })
+        });
+    }
+    const points = (f?.points ?? []).filter(p => p.timeMs >= at - MIN && p.timeMs <= newest.timeMs + 2.5 * MIN);
+    const end = points.reduce((b, p) => (!b || Math.abs(p.timeMs - newest.timeMs) < Math.abs(b.timeMs - newest.timeMs) ? p : b), null);
+    if (!end || Math.abs(end.timeMs - newest.timeMs) > 2.5 * MIN) return null;
+    return { points, predicted: end.val, minutes: Math.round((newest.timeMs - at) / MIN) };
 }

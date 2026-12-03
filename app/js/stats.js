@@ -596,3 +596,39 @@ export function meterComparison(readings, meters, { maxMs = 10 * MIN, sensorStar
     });
     return { pairs, overall: agg(pairs), agg };
 }
+
+// O MARD só com comparações suficientes: com 3 a 6, um número com decimais parece mais preciso do que é
+export const MIN_MARD_PAIRS = 10;
+// Sensor atual com sinal de atenção: 2 ou mais das últimas 3 comparações fora de ±15/15
+export const RECENT_PAIRS = 3;
+export const RECENT_OFF = 2;
+
+// Sensores do período, um por troca registrada: do registro até a troca seguinte (ou até agora).
+// Entram os que estiveram em uso em algum momento do período, também o que já estava no corpo no
+// primeiro dia (os dias contam da troca, mas só as comparações de dentro do período). `pairs` vem de
+// meterComparison. O último sem troca depois é o atual quando o período chega até hoje.
+// (puro: testado em tests/sensor_quality.test.js)
+export function sensorsInPeriod(sensorStarts, pairs, { startMs, endMs, now }) {
+    const starts = [...new Set(sensorStarts)].filter(isFinite).sort((a, b) => a - b);
+    const out = [];
+    starts.forEach((start, i) => {
+        const next = starts[i + 1] ?? null;
+        if (start > endMs || (next !== null && next <= startMs)) return;
+        const list = pairs.filter(p => p.timeMs >= start && (next === null || p.timeMs < next));
+        const recent = list.slice(-RECENT_PAIRS);
+        const off = recent.filter(p => !p.within15).length;
+        out.push({
+            start, end: next,
+            days: (Math.min(next ?? now, now) - start) / DAY,
+            current: next === null && now - endMs < DAY && start <= now,
+            pairs: list,
+            count: list.length,
+            within: list.filter(p => p.within15).length,
+            bias: list.length ? mean(list.map(p => p.diff)) : NaN,
+            mard: list.length >= MIN_MARD_PAIRS ? mean(list.map(p => p.ard)) : NaN,
+            recent: recent.length, recentOff: off,
+            attention: off >= RECENT_OFF
+        });
+    });
+    return out;
+}
