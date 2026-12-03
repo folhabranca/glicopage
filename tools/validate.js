@@ -55,7 +55,6 @@ async function scrape(page, { days, units }) {
             hypoList: rows($('hypo-episodes')),
             compressionSummary: stats('compression-summary').map(s => s.textContent.trim()),
             compressionEpisodes: rows($('compression-episodes')),
-            wear: rows($('wear-days')),
             meter: stats('meter-summary').map(s => [s.querySelector('.custom-stat-label').textContent.trim(), s.querySelector('.custom-stat-value').textContent.trim()]),
             details: rows($('days-rows')),
             heatmap: [...$('heatmap').children].map(r => [...r.querySelectorAll('.heat')].map(c => ({ text: c.textContent.trim(), title: c.title }))),

@@ -248,7 +248,6 @@ treat-notes
 treat-sensor-change
 treat-spinner
 treat-submit
-wear-days
 weekly
 weekly-rows
 welcome

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { detectCompressions, withoutCompressions, wearDayOf, byWearDay, meterComparison, sensorsInPeriod, MIN_MARD_PAIRS, annotate } from '../app/js/stats.js';
+import { detectCompressions, withoutCompressions, wearDayOf, meterComparison, sensorsInPeriod, MIN_MARD_PAIRS, annotate } from '../app/js/stats.js';
 
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
@@ -100,11 +100,6 @@ Deno.test('dia de uso do sensor', () => {
     assert.equal(wearDayOf(s1 + 1 * MIN, [s1, s2]), 1);
     assert.equal(wearDayOf(s1 + DAY + 1, [s1, s2]), 2);
     assert.equal(wearDayOf(s2 + 3 * DAY, [s1, s2]), 4);
-    const r = series(new Array(2 * 288).fill(0).map((_, i) => (i < 288 ? 90 : 110)), s1);
-    const days = byWearDay(r, [s1]);
-    assert.deepEqual(days.map(d => d.day), [1, 2]);
-    assert.equal(days[0].mean, 90);
-    assert.equal(days[1].mean, 110);
 });
 
 Deno.test('glicosímetro × sensor: MARD, viés e %15/15', () => {

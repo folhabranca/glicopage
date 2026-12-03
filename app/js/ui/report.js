@@ -6,7 +6,7 @@ import { currentProfile } from './profile.js';
 import {
     normalizeEntries, dedupeReadings, detectInterval, summarize,
     reportPeriod, groupByDay, hourlyProfile, heatmapMatrix, cgmEvents, dayNightSummary, dataSufficiency,
-    detectCompressions, withoutCompressions, byWearDay, meterComparison, sensorsInPeriod, MIN_MARD_PAIRS, eventsPerWeek
+    detectCompressions, withoutCompressions, meterComparison, sensorsInPeriod, MIN_MARD_PAIRS, eventsPerWeek
 } from '../stats.js';
 import { fetchSensorContext } from '../sensorContext.js';
 import { fetchPeriodData } from '../periodData.js';
@@ -768,7 +768,7 @@ function renderHypoEpisodes(events) {
 // Velocidade de queda (mg/dL por minuto) na unidade da tela
 const fmtRate = mgdl => (isMmol() ? dec(mgdl / MGDL_PER_MMOL, 2) : dec(mgdl, 1));
 
-// Cartão "Qualidade do Sensor": compressões, dia de uso e glicosímetro × sensor
+// Cartão "Qualidade do Sensor": compressões e glicosímetro × sensor
 function renderSensorQuality(readings, summary, compressions, withoutComp, period) {
     const u = unitLabel();
     const ctx = state.lastSensorContext || { sensorStarts: [], meters: [], available: false };
@@ -793,22 +793,9 @@ function renderSensorQuality(readings, summary, compressions, withoutComp, perio
                 [t('sensor.rate', { rate: fmtRate(Math.abs(c.dropRate)), unit: u }), 1], [t('time.minutes', { min: Math.round(c.durationMin) }), 1]])))]
         : []));
 
-    // 2. Por dia de uso: o padrão do sensor ao longo dos dias (leituras, média, baixas). A comparação
-    // com o glicosímetro fica por sensor (abaixo): por dia, com 1 ou 2 medições, misturava sensores.
     const meters = meterComparison(readings, ctx.meters, { sensorStarts: ctx.sensorStarts });
-    const days = byWearDay(readings, ctx.sensorStarts);
-    $('wear-days')?.replaceChildren(!ctx.available
-        ? empty(t('sensor.noTreatments'))
-        : !days.length
-            ? empty(t('sensor.noChanges'))
-            : table(
-                [[t('sensor.wearDay')], [t('dist.readings'), 1], [t('dist.mean'), 1], [`< ${fmtBg(RANGES.low)}`, 1], [`< ${fmtBg(RANGES.veryLow)}`, 1]],
-                days.map(d => tr([
-                    [t('sensor.dayN', { n: d.day })], [fmtInt(d.count), 1], [`${fmtBg(d.mean)} ${u}`, 1],
-                    [`${dec(d.pct.low + d.pct.veryLow, 1)}%`, 1], [`${dec(d.pct.veryLow, 1)}%`, 1]
-                ]))));
 
-    // 3. Glicosímetro × sensor, por sensor: o atual em destaque (está lendo bem?) e os anteriores do período
+    // 2. Glicosímetro × sensor, por sensor: o atual em destaque (está lendo bem?) e os anteriores do período
     $('meter-summary')?.replaceChildren(...meterBlocks(meters, ctx, period, u, signed, empty, tr));
 }
 
@@ -841,7 +828,7 @@ function meterBlocks(meters, ctx, period, u, signed, empty, tr) {
         if (!current.count) out.push(empty(t('sensor.currentNone')));
         else {
             out.push(h('p', {}, current.count === 1 ? t('sensor.currentOne', { bias: biasText(current.bias, u) })
-                : t('sensor.currentSummary', { within: within(current), bias: biasText(current.bias, u) })));
+                : t('sensor.currentSummary', { within: within(current), bias: biasText(current.bias, u), rule: t('sensor.nearRule', { d: fmtBg(15), unit: u, bg: fmtBg(100) }) })));
             if (current.attention) out.push(h('p', { className: 'tone-warn sensor-attention' }, t('sensor.attention', { off: current.recentOff, recent: current.recent })));
             out.push(table([[t('sensor.when')], [t('sensor.meter'), 1], [t('sensor.sensorCol'), 1], [t('sensor.diff'), 1], [t('sensor.within15')]],
                 current.pairs.slice(-10).reverse().map(p => h('tr', { className: p.within15 ? '' : 'tone-warn' },

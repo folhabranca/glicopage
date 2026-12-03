@@ -266,10 +266,10 @@ O cartão **"Qualidade do Sensor"** ajuda a separar hipoglicemias reais de leitu
     - a queda é medida a partir do nível dos 15 min anteriores (a mediana das leituras, se for menor que a leitura anterior), não de um pico isolado para cima: com sensor ruidoso, 107 → 150 → 107 não é queda de 43 mg/dL;
     - duração ≥ 15 min; em até 2 h volta a ≥ 90% do valor anterior, ou volta num degrau (uma leitura recupera ≥ 70% da queda).
   - Mostra o tempo abaixo do alvo com e sem esses trechos. **Nunca remove dados nem silencia alarmes.**
-- **Por dia de uso do sensor**: leituras, média e tempo abaixo de 70 e de 54 em cada dia (1º, 2º, ...), somando os sensores do período: mostra o padrão do primeiro dia e do fim da vida útil. Usa os eventos "Sensor Change"/"Sensor Start" do Nightscout. A aba Careportal tem o botão **"Registrar troca de sensor"**, que usa o horário do formulário (o de agora, ou o escolhido para uma troca esquecida).
+- **Trocas de sensor**: a comparação com o glicosímetro separa os sensores pelos eventos "Sensor Change"/"Sensor Start" do Nightscout. A aba Careportal tem o botão **"Registrar troca de sensor"**, que usa o horário do formulário (o de agora, ou o escolhido para uma troca esquecida).
 - **Glicosímetro × sensor**: cada medição de ponta de dedo ("BG Check"/glicose de dedo no Careportal, ou `mbg` do uploader) é comparada à leitura do sensor mais próxima, em até ±10 min. A comparação é **por sensor**, para responder se o sensor em uso está lendo bem:
-  - **Sensor atual** (quando o período chega até hoje): desde quando, em que dia está, quantas comparações ficaram dentro de ±15/15 e a diferença média em palavras, com a lista das medições (as de fora em amarelo). Com 2 ou mais das últimas 3 comparações fora de ±15/15, uma linha em amarelo avisa. Só descreve: não diz para trocar.
-  - **Sensores anteriores no período**: um por linha (todos os que estiveram em uso em algum momento do período, também o que já estava no corpo no primeiro dia, com só as medições de dentro do período), com dias de uso, comparações, dentro de ±15/15, diferença média e MARD.
+  - **Sensor atual** (quando o período chega até hoje): desde quando, em que dia está, quantas medições ficaram **perto do glicosímetro** (até 15 mg/dL de diferença abaixo de 100, ou até 15% a partir de 100, na unidade escolhida) e a diferença média em palavras, com a lista das medições (as longe em amarelo). Com 2 ou mais das últimas 3 medições longe do glicosímetro, uma linha em amarelo avisa. Só descreve: não diz para trocar.
+  - **Sensores anteriores no período**: um por linha (todos os que estiveram em uso em algum momento do período, também o que já estava no corpo no primeiro dia, com só as medições de dentro do período), com dias de uso, comparações, quantas ficaram perto do glicosímetro, diferença média e MARD.
   - O **MARD** só aparece com 10 ou mais comparações no sensor: com poucas medições, um número com decimais parece mais preciso do que é. Medições sem troca de sensor registrada antes delas aparecem juntas, com o aviso. Útil para levar ao fabricante quando um sensor lê mal.
 
 ## Distribuição semanal e estatísticas por hora
@@ -697,7 +697,7 @@ O script monta o site, sobe o Nightscout simulado e um Chromium headless (exige 
 - mmol/L;
 - perfis de metas (gestação, pediátrico, idoso sem metas);
 - eventos do consenso, madrugada × dia e aviso de dados insuficientes;
-- qualidade do sensor (compressões, dia de uso, glicosímetro × sensor);
+- qualidade do sensor (compressões, glicosímetro × sensor por sensor);
 - insulina e carboidratos (totais por dia, média e dia parcial);
 - distribuição semanal (30 dias) e estatísticas por hora;
 - impressão (AGP, número de páginas, nome do paciente e seções escolhidas);
@@ -742,7 +742,7 @@ Confere **cada número que o relatório mostra** contra um oráculo independente
 - cartões, faixas (% e tempo por dia), resumo e GRI;
 - AGP, TIR por dia e por hora, tabela diária e mapa de calor;
 - eventos do consenso, madrugada × dia e lista de hipoglicemias;
-- dia de uso do sensor, glicosímetro × sensor (MARD, %15/15) e compressões (contra as simuladas, sem falsos positivos);
+- glicosímetro × sensor por sensor (MARD com 10+ comparações, perto do glicosímetro) e compressões (contra as simuladas, sem falsos positivos);
 - distribuição semanal, estatísticas por hora e períodos do dia;
 - insulina (basal entregue minuto a minuto, bolus, SMB) e carboidratos;
 - números citados nas análises.

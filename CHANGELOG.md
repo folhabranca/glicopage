@@ -4,6 +4,13 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
+## Próxima versão
+
+### Relatório
+
+- **Perto do glicosímetro, em palavras:** o "±15/15", sigla dos estudos de precisão e sem unidade, vira "Perto do glicosímetro" (ou "longe"), com a regra escrita na unidade escolhida: até 15 mg/dL de diferença abaixo de 100, ou até 15% a partir de 100.
+- **Qualidade do sensor:** sai a tabela "Por dia de uso do sensor". O cartão fica com as quedas por compressão e a comparação com o glicosímetro sensor por sensor.
+
 ## 0.012 — 03/12/2026
 
 A previsão do Tempo real mostra quanto acerta, a qualidade do sensor passa a olhar um sensor de cada vez, e o gráfico com buraco de leituras e o horário do Careportal deixam de enganar.

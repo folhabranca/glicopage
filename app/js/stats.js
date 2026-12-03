@@ -555,19 +555,6 @@ export function wearDayOf(timeMs, sensorStarts) {
     return startAt === null ? null : Math.floor((timeMs - startAt) / DAY) + 1;
 }
 
-// Resumo por dia de uso do sensor (dia 1, 2, ...); leituras sem troca registrada antes ficam de fora
-export function byWearDay(readings, sensorStarts) {
-    const starts = [...sensorStarts].sort((a, b) => a - b);
-    const days = new Map();
-    for (const r of readings) {
-        const d = wearDayOf(r.timeMs, starts);
-        if (d === null) continue;
-        if (!days.has(d)) days.set(d, []);
-        days.get(d).push(r.val);
-    }
-    return [...days.entries()].sort((a, b) => a[0] - b[0]).map(([day, values]) => ({ day, ...summarize(values) }));
-}
-
 // Glicosímetro × sensor: pareia cada medição na ponta do dedo com a leitura do sensor mais próxima
 // (até ±10 min). Métricas usadas nos estudos de precisão de CGM:
 //  - MARD: média de |sensor − glicosímetro| / glicosímetro;

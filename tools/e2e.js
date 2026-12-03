@@ -565,13 +565,11 @@ async function tests(page) {
         document.querySelector('#period-buttons [data-days="30"]').click();
         for (let i = 0; i < 100 && $('sum-days').textContent !== '30'; i++) await wait(100);
         await wait(500);
-        const rows = [...document.querySelectorAll('#wear-days tbody tr')].map(tr => [...tr.children].map(td => td.textContent));
         const num = t => parseFloat(String(t).replace(/[^0-9.,+−-]/g, '').replace('−', '-').replace(',', '.'));
         return {
             compressions: num(document.querySelector('#compression-summary .custom-stat-value').textContent),
             compressionRows: document.querySelectorAll('#compression-episodes tbody tr').length,
-            wearDays: rows.length,
-            wearCols: rows[0]?.length,
+            wearGone: !$('wear-days') && !document.querySelector('#sensor').textContent.includes('Por dia de uso'),
             meter: {
                 current: /^Sensor atual: desde .+ \\(dia \\d+\\)$/.test(document.querySelector('#meter-summary .custom-section-title')?.textContent || ''),
                 summary: [...document.querySelectorAll('#meter-summary > p')].map(p => p.textContent).find(t => /^Neste sensor|^Só 1 comparação|^Nenhuma ponta/.test(t)) || '',
@@ -593,7 +591,6 @@ async function tests(page) {
             && weekly.head[2].includes('< 70') && weekly.head[4].includes('> 180') && /parcial/.test(weekly.rows.at(-1)[0]),
         JSON.stringify({ n: weekly.rows.length, first: weekly.rows[0]?.[0], last: weekly.rows.at(-1)?.[0], media: [weekly.all[7], weekly.avg] }));
     check('compressões noturnas sinalizadas (sem remover dados)', sq.compressions > 0 && sq.compressionRows > 0 && sq.insight, JSON.stringify({ c: sq.compressions, rows: sq.compressionRows }));
-    check('análise por dia de uso a partir das trocas de sensor', sq.wearDays >= 9, `${sq.wearDays} dias de uso`);
     const merged = await page.eval(`
         return {
             hypoChart: !!Chart.getChart($('hypo-hours-chart')),
@@ -602,9 +599,9 @@ async function tests(page) {
             badge: document.body.textContent.includes('extra') && !!document.querySelector('.custom-report-badge')
         };`);
     check('hipoglicemias no cartão de eventos (sem cartão duplicado nem selo "extra")', merged.hypoChart && merged.hypoRows > 0 && !merged.oldCard && !merged.badge, JSON.stringify(merged));
-    check('glicosímetro × sensor por sensor: o atual em destaque, os anteriores do período em linhas, MARD só com 10+ comparações; por dia de uso sem as colunas do glicosímetro',
-        sq.wearCols === 5 && sq.meter.current && sq.meter.summary && sq.meter.previous && sq.meter.sensorRows >= 2
-            && sq.meter.mard.every(v => v === '—' || /^\d+,\d%$/.test(v)) && sq.meter.hint, JSON.stringify({ cols: sq.wearCols, ...sq.meter }));
+    check('glicosímetro × sensor por sensor: o atual em destaque, os anteriores do período em linhas, MARD só com 10+ comparações; sem a tabela por dia de uso',
+        sq.wearGone && sq.meter.current && sq.meter.summary && sq.meter.previous && sq.meter.sensorRows >= 2
+            && sq.meter.mard.every(v => v === '—' || /^\d+,\d%$/.test(v)) && sq.meter.hint, JSON.stringify({ wearGone: sq.wearGone, ...sq.meter }));
     await page.eval(`document.querySelector('#period-buttons [data-days="7"]').click(); for (let i = 0; i < 100 && $('sum-days').textContent !== '7'; i++) await wait(100);`);
 
     // Insulina e carboidratos (o simulador tem totais conhecidos: basal 23,2, bolus 17,1 com 0,6 de SMB, 150 g)
