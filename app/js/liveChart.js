@@ -34,8 +34,15 @@ export const fetchHours = hours => Math.max(12, hours);
 // Leituras das últimas `hours` horas, contadas da mais recente (sensor de 1 ou de 5 min)
 export function chartWindow(readings, hours = 3) {
     if (!readings?.length) return [];
-    const from = readings[readings.length - 1].timeMs - hours * 60 * MIN;
+    const from = windowStart(readings, hours);
     return readings.filter(r => r.timeMs >= from);
+}
+
+// Início do eixo do gráfico: a leitura mais nova menos o período, e não a primeira leitura do
+// período. Com o sensor sem enviar por horas, o de 6 h começava na mesma leitura que o de 3 h
+// (só mudavam os rótulos); assim o buraco aparece, e cada período mostra o tempo que diz.
+export function windowStart(readings, hours = 3) {
+    return readings?.length ? readings[readings.length - 1].timeMs - hours * 60 * MIN : NaN;
 }
 
 // Maior intervalo entre leituras que a linha da glicose atravessa (ms): até 10 min a linha liga as

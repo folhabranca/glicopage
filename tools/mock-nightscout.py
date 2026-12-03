@@ -14,7 +14,8 @@ Controles: GET http://localhost:8788/__log (requisições recebidas),
            DELETE /api/v1/entries/<_id> só com o API secret (o token é só de leitura),
            GET http://localhost:8788/__control?stale=1&slow=0.5&oldDelete=1&noLoop=1 (dados parados há 40 min, ou N min com stale=N>1 / atraso por requisição em s /
            DELETE responde OK sem apagar, como o Nightscout ≤ 15.0.8 com _id gravado pelo uploader / devicestatus sem loop);
-           gap=1: faltam as leituras de 70 e 65 min atrás (buraco de 15 min na linha)
+           gap=1: faltam as leituras de 70 e 65 min atrás (buraco de 15 min na linha);
+           gap=150-390: faltam as leituras entre 150 e 390 min atrás (sensor parado por horas)
 Os dados de devicestatus e tratamentos trazem HTML malicioso de propósito (teste de injeção).
 """
 import datetime, hashlib, json, math, os, random, re, sys, threading, time
@@ -212,7 +213,8 @@ class NS(BaseHTTPRequestHandler):
             CONTROL['late'] = q.get('late', ['0'])[0] == '1'
             CONTROL['bump'] = q.get('bump', ['0'])[0] == '1'
             CONTROL['lateBolus'] = q.get('lateBolus', ['0'])[0] == '1'  # bolus de 2 U há 2 min, que chegou depois
-            CONTROL['gap'] = q.get('gap', ['0'])[0] == '1'  # sem as leituras de 70 e 65 min atrás (buraco de 15 min)
+            gap = q.get('gap', ['0'])[0]  # 1: sem as leituras de 70 e 65 min atrás (buraco de 15 min); A-B: sem as de A a B min atrás
+            CONTROL['gap'] = (60, 75) if gap == '1' else tuple(int(v) for v in gap.split('-')) if '-' in gap else False
             CONTROL['noCarbs'] = q.get('noCarbs', ['0'])[0] == '1'  # bolus sem carboidratos registrados (estimativa pelo hábito)
             CONTROL['at'] = int(q.get('at', ['0'])[0] or 0)  # relógio parado (ms), para o teste não depender da hora
             return self.j(CONTROL)
@@ -228,7 +230,7 @@ class NS(BaseHTTPRequestHandler):
 
         now = (CONTROL['at'] or now_ms()) // FIVE * FIVE - CONTROL['stale'] * 60 * 1000 - (FIVE if CONTROL['late'] else 0)
         bump = CONTROL['bump']
-        in_gap = (lambda t: CONTROL['gap'] and now - 75 * 60 * 1000 < t < now - 60 * 60 * 1000)
+        in_gap = (lambda t: bool(CONTROL['gap']) and now - CONTROL['gap'][1] * 60 * 1000 < t < now - CONTROL['gap'][0] * 60 * 1000)
         sgv = (lambda t: sgv_at(t) + (30 if bump and t == now else 0))
         if p.startswith('/api/v1/entries/mbg'):
             return self.j([])  # o glicosímetro chega pelos tratamentos (BG Check)

@@ -6,6 +6,10 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 ## Próxima versão
 
+### Tempo real
+
+- **Gráfico com o sensor sem enviar por horas:** cada período começava na primeira leitura dentro dele, então, com um buraco longo, o de 6 h ficava igual ao de 3 h (só mudavam os rótulos). Agora o gráfico começa sempre 3, 6, 12 ou 24 h antes da leitura mais nova, e o buraco aparece vazio.
+
 ### Relatório
 
 - **Rodízio dos locais:** a dica de cada região do mapa dizia "sem uso nos últimos 14 dias" em todas, mesmo com doses na tabela. Agora mostra as doses no período, a parte de cada região e o último uso, e no celular basta tocar na região para ler o texto.

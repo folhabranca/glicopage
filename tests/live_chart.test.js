@@ -1,6 +1,6 @@
 // tests/live_chart.test.js
 import assert from 'node:assert/strict';
-import { chartWindow, liveRange, treatmentMarkers, markerGroups, tickStepMinutes, liveHours, historyStart, fetchHours, gapLimit, withGaps } from '../app/js/liveChart.js';
+import { chartWindow, windowStart, liveRange, treatmentMarkers, markerGroups, tickStepMinutes, liveHours, historyStart, fetchHours, gapLimit, withGaps } from '../app/js/liveChart.js';
 
 const MIN = 60 * 1000;
 const NOW = Date.UTC(2026, 10, 1, 15, 0);
@@ -117,4 +117,20 @@ Deno.test('linha da glicose: ponto vazio em cada buraco, para o Chart.js interro
     assert.equal(line[2].x, 10 * MIN, 'no meio do buraco');
     assert.deepEqual(withGaps([p(0), p(5), p(10)], 7.5 * MIN), [p(0), p(5), p(10)], 'sem buraco, igual');
     assert.deepEqual(withGaps([], 7.5 * MIN), []);
+});
+
+Deno.test('gráfico do Tempo real: o eixo começa no início do período, mesmo com o sensor parado por horas', () => {
+    const H = 60 * 60 * 1000;
+    const at = h => ({ timeMs: Date.UTC(2026, 11, 3, 0) + h * H, val: 120 });
+    // leituras até 01:00, nada até 05:30, e de 05:30 às 07:30 (a mais nova)
+    const readings = [0, 0.5, 1, 5.5, 6, 6.5, 7, 7.5].map(at);
+    const newest = at(7.5).timeMs;
+    for (const hours of [3, 6, 12, 24]) {
+        assert.equal(windowStart(readings, hours), newest - hours * H, `${hours} h`);
+        assert.ok(chartWindow(readings, hours).every(r => r.timeMs >= newest - hours * H));
+    }
+    // o de 6 h não tem leitura entre 01:30 e 04:30, mas começa às 01:30, não às 05:30 como o de 3 h
+    assert.equal(chartWindow(readings, 6)[0].timeMs, chartWindow(readings, 3)[0].timeMs);
+    assert.notEqual(windowStart(readings, 6), windowStart(readings, 3));
+    assert.ok(Number.isNaN(windowStart([], 3)));
 });
