@@ -1523,6 +1523,8 @@ export default {
     'siteRotation.none': { one: '{count} dose no período, sem o local registrado. Registre o local no Careportal.', other: '{count} doses no período, nenhuma com o local registrado. Registre o local no Careportal.' },
     'siteRotation.noDoses': 'Nenhuma dose de insulina no período.',
     'siteRotation.mapLabel': 'Mapa do corpo com o número de doses em cada região',
+    'siteRotation.tip': { one: '{count} dose no período ({share}%) · último uso {last}', other: '{count} doses no período ({share}%) · último uso {last}' },
+    'siteRotation.tipNone': 'nenhuma dose no período',
     'siteRotation.summary': '{placed} de {doses} doses com o local registrado · regiões usadas: {regions}.',
     'siteRotation.concentrated': '{pct}% das doses em {site}: varie mais as regiões.',
     'siteRotation.region': 'Região',

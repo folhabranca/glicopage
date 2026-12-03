@@ -286,10 +286,17 @@ function renderSites(ctx) {
     const marks = Object.fromEntries(used.map(s => [s.site, String(s.count)]));
     // a região mais usada fica em destaque (rodízio pede regiões variadas)
     const top = used.reduce((m, s) => (s.count > (m?.count ?? 0) ? s : m), null);
+    // dica de cada região com os números do período (sem isso o mapa diria "sem uso" em todas)
+    const tips = Object.fromEntries(r.sites.map(s => [s.site, s.count
+        ? t('siteRotation.tip', { count: s.count, share: dec(s.share, 0), last: s.last ? state.clock.shortDayLabel(s.last) : dash })
+        : t('siteRotation.tipNone')]));
+    const info = h('p', { className: 'sites-map-info hidden', 'aria-live': 'polite' });
+    const showInfo = (_site, text) => { info.textContent = text; info.classList.remove('hidden'); };
     $('site-rotation-body')?.replaceChildren(
         h('div', { className: 'sites-body' },
-            h('div', { className: 'site-map site-map--small' }, bodyMap({ marks, repeats: new Set(top && top.share >= 40 ? [top.site] : []), label: t('siteRotation.mapLabel') })),
+            h('div', { className: 'site-map site-map--small' }, bodyMap({ marks, tips, onInfo: showInfo, repeats: new Set(top && top.share >= 40 ? [top.site] : []), label: t('siteRotation.mapLabel') })),
             h('div', { className: 'sites-info' },
+                info,
                 h('p', {}, t('siteRotation.summary', { placed: r.placed, doses: r.doses, regions: used.length })),
                 top && top.share >= 40 ? h('p', { className: 'tone-warn' }, t('siteRotation.concentrated', { site: siteText(top.site), pct: dec(top.share, 0) })) : null,
                 table([[t('siteRotation.region')], [t('siteRotation.doses'), 1], [t('siteRotation.share'), 1], [t('siteRotation.mean', { unit: unitLabel() }), 1], [t('siteRotation.above180', { limit: fmtBg(180) }), 1], [t('siteRotation.last')]],

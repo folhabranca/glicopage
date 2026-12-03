@@ -4,6 +4,12 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
+## Próxima versão
+
+### Relatório
+
+- **Rodízio dos locais:** a dica de cada região do mapa dizia "sem uso nos últimos 14 dias" em todas, mesmo com doses na tabela. Agora mostra as doses no período, a parte de cada região e o último uso, e no celular basta tocar na região para ler o texto.
+
 ## 0.011 — 01/12/2026
 
 A glicose aparece na aba do navegador, a análise da madrugada aceita quem janta tarde, e as doses de basal e o priming do Juggluco e do AAPS são contados certo.

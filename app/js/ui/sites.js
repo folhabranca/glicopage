@@ -52,11 +52,12 @@ const BODY = [
     ['rect', { x: 154, y: 106, width: 19, height: 68, rx: 7 }], ['rect', { x: 177, y: 106, width: 19, height: 68, rx: 7 }]
 ];
 
-// opts: { selected, uses, now, suggested, marks: { site: texto }, repeats: Set, onPick, onInfo, showRecent }
+// opts: { selected, uses, now, suggested, marks: { site: texto }, tips: { site: texto }, repeats: Set, onPick, onInfo, showRecent }
+// tips: texto de cada região no lugar de "usado há…" (o relatório mostra as doses do período).
 // Com onPick, cada região é um botão (Tab, Enter e Espaço) que escolhe o local. Com onInfo (mapa só
 // para ver), tocar numa região chama onInfo(site, texto): no celular não há o `title` do mouse.
 // info: a região já tocada (fica destacada). showRecent: pinta as regiões usadas nos últimos REPEAT_DAYS dias (aviso na hora de escolher).
-export function bodyMap({ selected = null, uses = {}, now = Date.now(), suggested = null, marks = {}, repeats = new Set(), onPick = null, onInfo = null, info = null, showRecent = true, label }) {
+export function bodyMap({ selected = null, uses = {}, now = Date.now(), suggested = null, marks = {}, tips = {}, repeats = new Set(), onPick = null, onInfo = null, info = null, showRecent = true, label }) {
     const root = svg('svg', { viewBox: '0 0 240 192', class: `body-map${onPick ? ' body-map--pick' : onInfo ? ' body-map--info' : ''}`, role: onPick || onInfo ? 'group' : 'img', 'aria-label': label });
     for (const [tag, attrs] of BODY) root.append(svg(tag, { ...attrs, class: 'body-map__body' }));
     for (const site of SITES) {
@@ -67,7 +68,7 @@ export function bodyMap({ selected = null, uses = {}, now = Date.now(), suggeste
             site === selected && 'is-selected', site === suggested && 'is-suggested',
             showRecent && days !== null && 'is-recent', marks[site] && 'is-marked', repeats.has(site) && 'is-repeat', onInfo && site === info && 'is-info'
         ].filter(Boolean).join(' ');
-        const usedText = used ? t('sites.usedAgo', { ago: ago(used, now) }) : t('sites.neverUsed');
+        const usedText = tips[site] ?? (used ? t('sites.usedAgo', { ago: ago(used, now) }) : t('sites.neverUsed'));
         const name = `${siteText(site)} — ${usedText}${site === suggested ? ` — ${t('sites.suggestedShort')}` : ''}`;
         const g = svg('g', { class: `body-map__site ${cls}`, 'data-site': site },
             svg('title', {}, name),

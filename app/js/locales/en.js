@@ -1522,6 +1522,8 @@ export default {
     'siteRotation.none': { one: '{count} dose in the period, without a site logged. Log the site in the Careportal.', other: '{count} doses in the period, none with a site logged. Log the site in the Careportal.' },
     'siteRotation.noDoses': 'No insulin doses in the period.',
     'siteRotation.mapLabel': 'Body map with the number of doses in each area',
+    'siteRotation.tip': { one: '{count} dose in the period ({share}%) · last used {last}', other: '{count} doses in the period ({share}%) · last used {last}' },
+    'siteRotation.tipNone': 'no doses in the period',
     'siteRotation.summary': '{placed} of {doses} doses with a site logged · areas used: {regions}.',
     'siteRotation.concentrated': '{pct}% of doses in {site}: vary the areas more.',
     'siteRotation.region': 'Area',

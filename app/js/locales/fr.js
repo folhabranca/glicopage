@@ -1523,6 +1523,8 @@ export default {
     'siteRotation.none': { one: '{count} dose sur la période, sans site saisi. Saisissez le site dans le Careportal.', other: '{count} doses sur la période, aucune avec le site saisi. Saisissez le site dans le Careportal.' },
     'siteRotation.noDoses': 'Aucune dose d’insuline sur la période.',
     'siteRotation.mapLabel': 'Carte du corps avec le nombre de doses dans chaque zone',
+    'siteRotation.tip': { one: '{count} dose sur la période ({share} %) · dernière utilisation {last}', other: '{count} doses sur la période ({share} %) · dernière utilisation {last}' },
+    'siteRotation.tipNone': 'aucune dose sur la période',
     'siteRotation.summary': '{placed} doses sur {doses} avec le site saisi · zones utilisées : {regions}.',
     'siteRotation.concentrated': '{pct} % des doses dans {site} : variez davantage les zones.',
     'siteRotation.region': 'Zone',
