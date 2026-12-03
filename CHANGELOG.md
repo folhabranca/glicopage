@@ -4,6 +4,12 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
+## Próxima versão
+
+### Tempo real
+
+- **Número maior no ícone da aba:** a gota ficou mais redonda, com a ponta curta, e o número é desenhado alto e um pouco estreito, para caber no corpo dela: os de 3 dígitos ficam cerca de 25% mais altos, e em mmol/L ("10,4") mais ainda.
+
 ## 0.013 — 03/12/2026
 
 A faixa da estimativa passa a olhar a situação de agora (mais estreita quando nada está agindo), o ícone da aba vira uma gota, e a qualidade do sensor fala em "perto do glicosímetro".

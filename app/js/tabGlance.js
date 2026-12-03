@@ -41,18 +41,22 @@ function textOn(hex) {
 
 export const STALE_COLOR = '#6b7280';
 
-// Ícone da aba em SVG: uma gota (a do logo) na cor da faixa com o número no corpo dela (ou "—" quando
-// antiga). A gota ocupa o quadrado todo e o corpo redondo tem 28 de largura em 32: o número perde pouco
-// para o quadrado de antes. A fonte diminui com o número de caracteres (mmol/L tem vírgula: "10,4").
-export const DROP_PATH = 'M16 0S2 11.6 2 18a14 14 0 0 0 28 0C30 11.6 16 0 16 0Z';
+// Ícone da aba em SVG: uma gota na cor da faixa com o número no corpo dela (ou "—" quando antiga).
+// O corpo é um círculo quase do tamanho do ícone (raio 15 em 32) e a ponta é curta: sobra espaço
+// para o número. Dígitos são mais altos que largos, então a altura é o que mais ajuda a ler na aba:
+// a fonte é grande e comprimida (textLength) na largura que cabe dentro do círculo, sem passar da gota.
+export const DROP_PATH = 'M16 0S1 10.5 1 17a15 15 0 0 0 30 0C31 10.5 16 0 16 0Z';
+const TEXT_FIT = { 1: [21, 12], 2: [21, 19], 3: [19.5, 24], 4: [16.5, 25] }; // caracteres: [fonte, largura]
 export function glanceIcon(g, color) {
     const fill = g.state === 'fresh' ? color : STALE_COLOR;
-    const text = g.state === 'fresh' ? g.value : '—';
-    const size = text.length <= 2 ? 19 : text.length === 3 ? 15.5 : 12;
+    const text = (g.state === 'fresh' ? g.value : '—').replace(/[<&]/g, '');
+    const [size, width] = TEXT_FIT[Math.min(4, Math.max(1, text.length))];
+    // o "—" fica na largura natural (esticado viraria uma barra)
+    const fit = g.state === 'fresh' ? ` textLength="${width}" lengthAdjust="spacingAndGlyphs"` : '';
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
         + `<path d="${DROP_PATH}" fill="${fill}"/>`
-        + `<text x="16" y="19.5" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif" font-size="${size}" font-weight="800" `
-        + `letter-spacing="-0.8" text-anchor="middle" dominant-baseline="central" fill="${textOn(fill)}">${text.replace(/[<&]/g, '')}</text></svg>`;
+        + `<text x="16" y="18.5" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif" font-size="${size}" font-weight="800"${fit} `
+        + `text-anchor="middle" dominant-baseline="central" fill="${textOn(fill)}">${text}</text></svg>`;
 }
 
 export const iconHref = svg => `data:image/svg+xml,${encodeURIComponent(svg)}`;
