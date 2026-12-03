@@ -1021,6 +1021,8 @@ export default {
     'live.noIobCob': 'IOB et COB ne sont pas venus de Nightscout : seule la tendance a été prise en compte.',
     'live.iobCob': 'Pris en compte : IOB {iob} et COB {cob}.',
     'live.roughCurve': 'Sans bolus enregistré en action, l’action de l’insuline a été estimée par une courbe approximative.',
+    'live.carbsTime': 'Les glucides commencent à faire monter la glycémie 20 min après le repas, puis suivent {rate} g/h (absorption du profil), comme les COB selon le temps.',
+    'live.carbsSensor': 'Les glucides suivent la montée que montre le capteur maintenant, en diminuant peu à peu, et ce qui n’est pas encore apparu arrive en au moins 3 h, comme les COB selon le capteur (AAPS).',
     'live.band': 'Plage de l’estimation',
     'live.bandNote': 'Plage : dans {min} min, la glycémie finit en général entre {lo} en dessous et {hi} au-dessus de l’estimation (8 fois sur 10, d’après les lectures des dernières heures).',
     'live.habitSkill': { one: 'Sur les {days} derniers jours, cette estimation s’est trompée en moyenne de {e30} {unit} à 30 min et de {e60} {unit} à 60 min ({count} test).', other: 'Sur les {days} derniers jours, cette estimation s’est trompée en moyenne de {e30} {unit} à 30 min et de {e60} {unit} à 60 min ({count} tests).' },

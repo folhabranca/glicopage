@@ -9,8 +9,8 @@ import { state } from '../state.js';
 import { replaceChart, pointColor, zonesPlugin, axisTitle, hourLabels, isNarrow, readoutTooltip, timedTooltip, timeCursor } from './charts.js';
 import { withAlpha } from '../palette.js';
 import { chartWindow, windowStart, liveRange, treatmentMarkers, markerGroups, tickStepMinutes, liveHours, gapLimit, withGaps } from '../liveChart.js';
-import { ago, bolusSeries, insulinActedFraction, insulinOnBoard, carbsOnBoard, currentActionWindow, pendingActionWindows, doseActionWindows, mergeSpans, CURVES } from '../today.js';
-import { curveOptions, cobReady } from './insulinCurve.js';
+import { ago, bolusSeries, insulinActedFraction, insulinOnBoard, carbsOnBoard, sensorCarbsOnBoard, carbEffect, currentActionWindow, pendingActionWindows, doseActionWindows, mergeSpans, CURVES } from '../today.js';
+import { curveOptions, cobReady, cobMode } from './insulinCurve.js';
 import { t, K } from '../i18n.js';
 
 // Cor de uma faixa glicêmica no tema atual (tokens CSS)
@@ -196,7 +196,8 @@ export function renderForecast(last) {
             : localForecast({
                 readings: chartWindow(readings), iob: iobNow, cob: last.cob ?? 0, isf: last.profile?.isf, cr: last.profile?.cr,
                 // a mesma curva e DIA do gráfico da insulina, a partir da leitura mais nova
-                insulinActed: insulinActedFraction({ treatments: last.treatments, dia: last.profile?.dia, ...curveNow, now: at })
+                insulinActed: insulinActedFraction({ treatments: last.treatments, dia: last.profile?.dia, ...curveNow, now: at }),
+                ...carbsShape({ last, readings: allReadings, cob: last.cob ?? 0, at })
             });
     // Faixa em volta da estimativa local: como a glicose desta pessoa variou em cada intervalo nas
     // últimas horas (8 em cada 10 vezes ficou dentro dela). A previsão do loop vem sem faixa.
@@ -352,6 +353,9 @@ export function renderForecast(last) {
         lines.push(last.iob === null && last.cob === null
             ? t('live.noIobCob')
             : t('live.iobCob', { iob: last.iob === null ? '--' : t('unit.u', { v: dec(last.iob, 2) }), cob: last.cob === null ? '--' : t('unit.g', { v: Math.round(last.cob) }) }));
+    }
+    if (!fromDevice && forecast.usesProfile && last.cob > 0) {
+        lines.push(cobMode() === 'sensor' ? t('live.carbsSensor') : t('live.carbsTime', { rate: plainNumber(last.profile?.carbsHr > 0 ? last.profile.carbsHr : 20) }));
     }
     // A IOB do loop pode vir só de basal temporária, sem bolus nos registros para dar a curva
     if (!fromDevice && forecast.usesProfile && iobNow > 0 && !forecast.insulinCurve) lines.push(t('live.roughCurve'));
@@ -724,6 +728,15 @@ export function initLiveCharts(redraw) {
     wire('#live-hours button', HOURS_KEY, 'hours');
 }
 
+// Quanto dos carboidratos ativos sobe a glicose até cada minuto, na forma escolhida para o COB:
+// pelo tempo, 20 min de espera e o carbs_hr do perfil; pelo sensor, como o AAPS (a subida que o
+// sensor mostra continua; por isso, sem o momento da tendência, que contaria a mesma subida duas vezes)
+function carbsShape({ last, readings, cob, at }) {
+    const mode = cobMode();
+    const effect = carbEffect({ mode, cob, treatments: last.treatments, profile: last.profile, readings, ...curveOptions(), now: at });
+    return { carbEffect: effect, momentum: !(effect && mode === 'sensor') };
+}
+
 // A estimativa que a página mostraria há 30 min (pelo mesmo método de agora), do início até a leitura
 // mais nova, e o valor que ela previa para agora. Com o loop, a previsão que ele mandou perto daquele
 // horário; com IOB/COB, a insulina e os carboidratos ativos calculados para aquele instante pelos
@@ -742,11 +755,14 @@ function pastForecast({ last, allReadings, newest, fromDevice, byHabit, pattern 
     else if (byHabit) f = habitForecast({ readings: chartWindow(upTo), history: upTo, pattern });
     else {
         const common = { deviceStatus: [], treatments: last.treatments, ...curve, fromServer: null, now: at };
+        const cob = (cobMode() === 'sensor' ? sensorCarbsOnBoard({ ...common, readings: upTo, profile: last.profile }).cob : null)
+            ?? carbsOnBoard({ ...common, profile: last.profile }).cob ?? 0;
         f = localForecast({
             readings: chartWindow(upTo), isf: last.profile?.isf, cr: last.profile?.cr,
             iob: insulinOnBoard({ ...common, dia: last.profile?.dia }).iob ?? 0,
-            cob: carbsOnBoard({ ...common, profile: last.profile }).cob ?? 0,
-            insulinActed: insulinActedFraction({ treatments: last.treatments, dia: last.profile?.dia, ...curve, now: at })
+            cob,
+            insulinActed: insulinActedFraction({ treatments: last.treatments, dia: last.profile?.dia, ...curve, now: at }),
+            ...carbsShape({ last, readings: upTo, cob, at })
         });
     }
     const points = (f?.points ?? []).filter(p => p.timeMs >= at - MIN && p.timeMs <= newest.timeMs + 2.5 * MIN);

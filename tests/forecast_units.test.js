@@ -238,3 +238,17 @@ Deno.test('situationSkill: faixa só com os instantes parecidos com agora, solta
     assert.ok(situationSkill(skill, { quiet: true, minute: 3 * 60, slope: 0 }, { min: 600 }).filters.length < 2);
     assert.equal(situationSkill(null, { quiet: true, minute: 0, slope: 0 }), null);
 });
+
+Deno.test('localForecast usa o efeito dos carboidratos recebido; sem ele, 20 g/h a partir de agora', () => {
+    const t0 = Date.now();
+    const flat = [120, 120, 120, 120].map((val, i) => ({ val, timeMs: t0 + i * 5 * MIN }));
+    const given = localForecast({ readings: flat, iob: 0, cob: 60, isf: 50, cr: 10, carbEffect: m => m });
+    assert.equal(given.points.find(p => p.timeMs === flat[3].timeMs + 30 * MIN).val, 150);
+    // sem a forma: 60 g a 20 g/h → em 15 min, 5 g × 5 = +25 (antes, a exponencial dava +118)
+    const fallback = localForecast({ readings: flat, iob: 0, cob: 60, isf: 50, cr: 10 });
+    assert.equal(fallback.points.find(p => p.timeMs === flat[3].timeMs + 15 * MIN).val, 145);
+    // pelo sensor a tendência já está no efeito dos carboidratos: sem o momento
+    const rising = [100, 105, 110, 115].map((val, i) => ({ val, timeMs: t0 + i * 5 * MIN }));
+    const noMomentum = localForecast({ readings: rising, iob: 0, cob: 60, isf: 50, cr: 10, carbEffect: () => 0, momentum: false });
+    assert.equal(noMomentum.points.at(-1).val, 115);
+});

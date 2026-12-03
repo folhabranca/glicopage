@@ -440,6 +440,73 @@ export function sensorCobCurve({ readings, treatments, profile, times, curve = '
     return times.map(t => values.get(t) ?? 0);
 }
 
+// ---------- Efeito dos carboidratos na previsão ----------
+// Quanto os carboidratos ativos (`cob`, o valor do card) sobem a glicose até cada minuto à frente
+// (mg/dL), na mesma forma escolhida para o COB. Devolve minutos → mg/dL, ou null sem COB ou sem
+// ISF e relação. Num backtest com 19 refeições reais (canetas, xDrip), a curva exponencial usada
+// antes (o mais rápido logo no minuto zero) previa 75 mg/dL acima do real nos 30 min depois de
+// comer; a glicose só começava a subir uns 20 min depois.
+const OREF_CARBS_HR = 20;        // oref: assumedCarbAbsorptionRate (g/h)
+const OREF_MIN_HOURS = 3;        // oref: remainingCATimeMin
+const OREF_REMAINING_CAP = 90;   // oref: remainingCarbsCap (g)
+
+export function carbEffect({ mode, cob, treatments, profile, readings = [], curve = 'nightscout', peak = null, now = Date.now(), horizonMin = 90 }) {
+    const isf = num(profile?.isf);
+    const cr = num(profile?.cr);
+    if (!(cob > 0) || !(isf > 0 && cr > 0)) return null;
+    const steps = Math.ceil(horizonMin / 5);
+    const values = mode === 'sensor'
+        ? sensorCarbSteps({ cob, treatments, profile, readings, curve, peak, now, steps })
+        : timeCarbSteps({ cob, treatments, profile, curve, peak, now, steps, isf, cr });
+    if (!values) return null;
+    return minutes => values[Math.min(steps, Math.max(0, Math.round(minutes / 5)))];
+}
+
+// Pelo tempo (Nightscout): o mesmo cálculo do card no futuro — 20 min de espera depois da
+// refeição, depois o ritmo do carbs_hr, atrasado pela insulina agindo. A fração que cai do COB
+// calculado vale para o COB do card (que pode vir do Nightscout).
+function timeCarbSteps({ cob, treatments, profile, curve, peak, now, steps, isf, cr }) {
+    const at = minutes => carbsOnBoard({ fromServer: null, deviceStatus: [], treatments, profile, curve: curve ?? 'nightscout', peak, now: now + minutes * 60000 }).cob ?? 0;
+    const base = at(0);
+    const carbsHr = num(profile.carbsHr) > 0 ? num(profile.carbsHr) : DEFAULT_CARBS_HR;
+    const out = [];
+    for (let i = 0; i <= steps; i++) {
+        // sem refeição registrada no cálculo (COB de outra fonte): absorve no ritmo do carbs_hr
+        const fraction = base > 0 ? 1 - at(i * 5) / base : (i * 5) * carbsHr / 60 / cob;
+        out.push(cob * Math.min(1, Math.max(0, fraction)) * isf / cr);
+    }
+    return out;
+}
+
+// Pelo sensor, como o oref (AAPS/Trio, determine-basal): o impacto que o sensor mostra agora
+// (variação média dos últimos 15 min menos o efeito da insulina) continua e cai em linha reta até
+// zero; o que ele não explica entra num triângulo de pelo menos 3 h (20 g/h), que começa em zero.
+function sensorCarbSteps({ cob, treatments, profile, readings, curve, peak, now, steps }) {
+    const input = sensorInputs({ readings, treatments, profile, curve, peak });
+    if (!input) return null;
+    const { isf, cr, own, dia, meals, boluses, sorted } = input;
+    const g0 = glucoseAt(sorted, now);
+    const g15 = glucoseAt(sorted, now - 3 * STEP_MS);
+    const delta = g0 === null || g15 === null ? 0 : (g0 - g15) / 3;
+    const bgi = -insulinActivity(boluses, now, dia, own) * isf * 5;
+    const ci = delta - bgi;                                  // mg/dL a cada 5 min
+    const csf = isf / cr;
+    const lastMeal = meals.filter(m => m.at <= now).at(-1);
+    const ageMin = lastMeal ? (now - lastMeal.at) / 60000 : 0;
+    const hours = Math.max(OREF_MIN_HOURS, cob / OREF_CARBS_HR) + 1.5 * ageMin / 60;
+    const seen = Math.max(0, ci / 5 * 60 * hours / 2) / csf;  // g que o impacto de agora absorve
+    const remaining = Math.min(OREF_REMAINING_CAP, Math.max(0, cob - seen));
+    const peakCi = remaining * csf * 5 / 60 / (hours / 2);
+    const duration = ci > 0 ? Math.min(hours * 6, cob * csf / ci) : 0; // em passos de 5 min
+    const out = [0];
+    for (let i = 1; i <= steps; i++) {
+        const observed = Math.max(0, Math.max(0, ci) * (1 - i / Math.max(duration * 2, 1)));
+        const rest = Math.max(0, Math.min(i, hours * 12 - i) / (hours / 2 * 12) * peakCi);
+        out.push(out[i - 1] + observed + rest);
+    }
+    return out;
+}
+
 // Glicose desde a meia-noite: tempo no alvo (%) e média, sem as leituras repetidas por um segundo
 // uploader. Sem leituras de hoje: null.
 export function glucoseToday(readings, dayStart, { historyOk = true } = {}) {

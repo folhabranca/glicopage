@@ -1020,6 +1020,8 @@ export default {
     'live.noIobCob': 'IOB y COB no vinieron de Nightscout: solo entró la tendencia en el cálculo.',
     'live.iobCob': 'Entraron en el cálculo IOB {iob} y COB {cob}.',
     'live.roughCurve': 'Sin bolos registrados en acción, la acción de la insulina se estimó con una curva aproximada.',
+    'live.carbsTime': 'Los carbohidratos empiezan a subir la glucosa 20 min después de la comida y siguen a {rate} g/h (absorción del perfil), como el COB por tiempo.',
+    'live.carbsSensor': 'Los carbohidratos siguen la subida que muestra ahora el sensor, disminuyendo poco a poco; lo que aún no apareció entra en al menos 3 h, como el COB por sensor (AAPS).',
     'live.band': 'Rango de la estimación',
     'live.bandNote': 'Rango: en {min} min, la glucosa suele quedar de {lo} por debajo a {hi} por encima de la estimación (8 de cada 10 veces, según las lecturas de las últimas horas).',
     'live.habitSkill': { one: 'En los últimos {days} días, esta estimación se desvió en promedio {e30} {unit} a 30 min y {e60} {unit} a 60 min ({count} prueba).', other: 'En los últimos {days} días, esta estimación se desvió en promedio {e30} {unit} a 30 min y {e60} {unit} a 60 min ({count} pruebas).' },

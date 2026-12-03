@@ -10,10 +10,13 @@
 //       isso não é estendida além disso. 25/15 min em vez de 15/20: num backtest com 60 dias de um
 //       sensor ruidoso (leituras de 2 e de 4 min), a inclinação de 15 min estendida por 20 min
 //       errava mais do que repetir o valor atual;
+//       Pelo sensor (como o AAPS), a tendência já está no efeito dos carboidratos: sem o momento;
 //     - efeito restante de IOB e COB, SOMENTE se ISF e relação de carboidratos forem
 //       conhecidos no perfil. Nada de valores padrão silenciosos. Quanto da IOB age até cada
 //       instante vem de `insulinActed` (a curva e a DIA do gráfico da insulina ativa); sem ela,
-//       uma aproximação exponencial com constante de 75 min.
+//       uma aproximação exponencial com constante de 75 min. Quanto do COB sobe a glicose até cada
+//       instante vem de `carbEffect`, na forma escolhida para o COB (today.js): pelo tempo, 20 min de
+//       espera e o carbs_hr; pelo sensor, como o oref.
 import { recentSlope } from './stats.js';
 import { mmolToMgdl, normalizeUnits, MMOL } from './units.js';
 import { localClock, makeClock } from './clock.js';
@@ -137,8 +140,9 @@ function momentumEffect(slope, t, blendMin = MOMENTUM_BLEND_MIN) {
 }
 
 const approxInsulinActed = t => 1 - Math.exp(-t / 75);
+const FALLBACK_CARBS_HR = 20;
 
-export function localForecast({ readings, iob = 0, cob = 0, isf = null, cr = null, insulinActed = null, horizonMin = 90, stepMin = 5 }) {
+export function localForecast({ readings, iob = 0, cob = 0, isf = null, cr = null, insulinActed = null, carbEffect = null, momentum = true, horizonMin = 90, stepMin = 5 }) {
     if (!readings || !readings.length) return null;
     const last = readings[readings.length - 1];
     const slope = recentSlope(readings, SLOPE_WINDOW_MIN * MIN);
@@ -148,10 +152,10 @@ export function localForecast({ readings, iob = 0, cob = 0, isf = null, cr = nul
 
     const points = [{ timeMs: last.timeMs, val: last.val }];
     for (let t = stepMin; t <= horizon; t += stepMin) {
-        let val = last.val + momentumEffect(slope, t);
+        let val = last.val + (momentum ? momentumEffect(slope, t) : 0);
         if (hasProfile) {
-            const carbsAbsorbed = 1 - Math.exp(-t / 45);
-            val += Math.max(0, cob) * (isf / cr) * carbsAbsorbed;
+            // a forma escolhida para o COB (today.js, carbEffect); sem ela, 20 g/h a partir de agora
+            val += carbEffect ? carbEffect(t) : Math.min(Math.max(0, cob), t * FALLBACK_CARBS_HR / 60) * (isf / cr);
             val -= Math.max(0, iob) * isf * acted(t); // fração da IOB que age até t
         }
         points.push({ timeMs: last.timeMs + t * MIN, val: Math.round(Math.max(39, Math.min(400, val))) });

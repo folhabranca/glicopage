@@ -237,6 +237,8 @@ export default {
     'day.noRecords': 'Nenhum registo.',
     'day.record': 'Registo',
     'live.roughCurve': 'Sem bolus registados a atuar, a ação da insulina foi estimada por uma curva aproximada.',
+    'live.carbsTime': 'Os hidratos de carbono começam a subir a glicose 20 min depois da refeição e seguem a {rate} g/h (absorção do perfil), como o COB pelo tempo.',
+    'live.carbsSensor': 'Os hidratos de carbono seguem a subida que o sensor mostra agora, a diminuir aos poucos; o que ainda não apareceu entra em pelo menos 3 h, como o COB pelo sensor (AAPS).',
     'live.strongNow': 'Ação forte agora, até às {to} ({peak}).',
     'live.noInsulin': 'Nenhuma insulina de bolus a atuar nas últimas {hours} h',
     'live.noInsulinSentence': 'Nenhuma insulina de bolus a atuar nas últimas {hours} h.',

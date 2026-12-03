@@ -1204,10 +1204,26 @@ async function tests(page) {
     const noLoop = await page.eval(`$('conn-toggle').click(); await wait(1500); document.body.click(); await wait(200);
         return { loop: $('loop-row').checkVisibility(), reason: $('loop-reason-row').checkVisibility(), temp: $('temp-basal-row').checkVisibility(),
             card: $('loop-card').checkVisibility(), sensor: $('age-sensor').checkVisibility(), note: $('forecast-note').textContent };`);
+    // Com carboidratos ativos, a estimativa segue a forma escolhida para o COB e diz qual foi
+    const carbShape = await page.eval(`const read = () => ({ cob: $('cob').textContent, detail: $('forecast-detail').textContent,
+            proj: Chart.getChart($('forecast-chart'))?.data.datasets.find(d => d.id === 'projection')?.data.map(p => Math.round(p.y)).join(',') });
+        const time = read();
+        $('cob-mode-toggle').click(); await wait(200);
+        document.querySelector('input[name="cob-mode"][value="sensor"]').click(); await wait(2500);
+        const sensor = read();
+        document.querySelector('input[name="cob-mode"][value="time"]').click(); await wait(2500);
+        $('cob-mode-toggle').click(); await wait(200);
+        return { time, sensor };`);
     await fetch(`${NS}/__control?noLoop=0`);
     await page.eval(`$('conn-toggle').click(); await wait(1500); document.body.click(); await wait(200);`);
     check('tempo real sem loop: o card do loop some, o sensor fica no card da glicose e a projeção é a do app',
         !noLoop.loop && !noLoop.reason && !noLoop.temp && !noLoop.card && noLoop.sensor && !/AAPS|OpenAPS/.test(noLoop.note) && /em \d+ min/.test(noLoop.note), JSON.stringify(noLoop));
+
+    check('tempo real sem loop: com carboidratos ativos, a estimativa segue a forma do COB (pelo tempo: 20 min de espera e a absorção do perfil; pelo sensor: como o AAPS)',
+        /[1-9]\d* g/.test(carbShape.time.cob) && /20 min depois da refeição e seguem a \d+ g\/h/.test(carbShape.time.detail)
+        // pelo sensor, a subida do mock já consumiu os carboidratos: COB 0 e nenhuma frase sobre a forma
+        && (/seguem a subida que o sensor mostra agora/.test(carbShape.sensor.detail) || (carbShape.sensor.cob === '0 g' && !/Os carboidratos/.test(carbShape.sensor.detail)))
+        && carbShape.time.proj !== carbShape.sensor.proj, JSON.stringify(carbShape));
 
     // Sem loop e sem carboidratos registrados: estimativa pelo hábito, com o padrão dos últimos 14
     // dias buscado em segundo plano (uma vez) e a faixa em volta

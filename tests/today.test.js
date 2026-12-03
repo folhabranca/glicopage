@@ -1,6 +1,6 @@
 // tests/today.test.js
 import assert from 'node:assert/strict';
-import { todaySummary, ago, readingFreshness, insulinOnBoard, carbsOnBoard, sensorCarbsOnBoard, sensorCobCurve, cobCurve, glucoseToday, bolusSeries, insulinActedFraction, peakOf, currentActionWindow, pendingActionWindows, doseActionWindows, mergeSpans } from '../app/js/today.js';
+import { todaySummary, ago, readingFreshness, insulinOnBoard, carbsOnBoard, sensorCarbsOnBoard, sensorCobCurve, cobCurve, glucoseToday, bolusSeries, insulinActedFraction, peakOf, currentActionWindow, pendingActionWindows, doseActionWindows, mergeSpans, carbEffect } from '../app/js/today.js';
 
 const MIN = 60 * 1000;
 const NOW = Date.UTC(2026, 10, 1, 15, 0);
@@ -464,4 +464,39 @@ Deno.test('IOB e COB sem cálculo escolhido: só o valor que o loop envia; sem l
     assert.deepEqual(carbsOnBoard({ fromServer: 30, deviceStatus: loop, treatments, profile: PROFILE, curve: null, now: NOW }), { cob: 22, source: 'loop' });
     // escolhido, volta a calcular
     assert.equal(insulinOnBoard({ fromServer: null, deviceStatus: [], treatments, dia: 4, curve: 'nightscout', now: NOW }).source, 'registros');
+});
+
+// ---------- Efeito dos carboidratos na previsão, na forma escolhida para o COB ----------
+
+Deno.test('carbEffect pelo tempo: nada nos 20 min depois da refeição, depois no ritmo do carbs_hr', () => {
+    const treatments = [{ carbs: 60, created_at: at(NOW - 2 * MIN) }];
+    const cob = carbsOnBoard({ fromServer: null, deviceStatus: [], treatments, profile: PROFILE, now: NOW }).cob;
+    const f = carbEffect({ mode: 'time', cob, treatments, profile: PROFILE, curve: 'nightscout', now: NOW });
+    assert.equal(f(0), 0);
+    assert.equal(f(15), 0);                    // ainda na espera de 20 min
+    // 30 g/h: refeição há 2 min; em 60 min, 42 min de absorção = 21 g → 21 × 45 / 12 ≈ 79 mg/dL
+    assert.ok(Math.abs(f(60) - 21 * 45 / 12) < 1, String(f(60)));
+    assert.ok(f(90) > f(60));
+    assert.equal(carbEffect({ mode: 'time', cob: 0, treatments, profile: PROFILE, curve: 'nightscout', now: NOW }), null);
+});
+
+Deno.test('carbEffect pelo sensor (como o oref): glicose parada logo após comer → começa devagar', () => {
+    const readings = series(NOW - 60 * MIN, NOW, () => 120);
+    const treatments = [{ carbs: 60, created_at: at(NOW - 2 * MIN) }];
+    const f = carbEffect({ mode: 'sensor', cob: 60, readings, treatments, profile: PROFILE, curve: 'nightscout', now: NOW });
+    // nada observado ainda: tudo no triângulo de max(3 h, 60 g ÷ 20 g/h) que começa em zero
+    assert.ok(f(15) < 0.05 * 60 * 45 / 12, String(f(15)));
+    assert.ok(f(90) > f(60) && f(60) > f(30));
+});
+
+Deno.test('carbEffect pelo sensor: a subida que o sensor já mostra continua, diminuindo', () => {
+    const rising = series(NOW - 60 * MIN, NOW, t => 120 + Math.max(0, (t - (NOW - 20 * MIN)) / (5 * MIN)) * 6); // +6 a cada 5 min
+    const flat = series(NOW - 60 * MIN, NOW, () => 120);
+    const treatments = [{ carbs: 60, created_at: at(NOW - 30 * MIN) }];
+    const args = { mode: 'sensor', cob: 50, treatments, profile: PROFILE, curve: 'nightscout', now: NOW };
+    const up = carbEffect({ ...args, readings: rising });
+    const still = carbEffect({ ...args, readings: flat });
+    assert.ok(up(5) > 4 && up(5) <= 6, String(up(5)));      // quase os 6 mg/dL dos últimos 5 min
+    assert.ok(up(30) > still(30));
+    assert.ok(up(10) - up(5) < up(5));                      // o ritmo diminui
 });
