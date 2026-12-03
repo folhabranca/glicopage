@@ -81,15 +81,30 @@ export function detectInterval(readings) {
 
 // Remove leituras duplicadas enviadas por mais de um uploader (horários quase iguais).
 // A janela é proporcional ao intervalo do sensor: 2 min para leituras de 5 min, 24 s para 1 min.
-export function dedupeReadings(readings, intervalMs = detectInterval(readings)) {
-    const windowMs = Math.min(2 * MIN, intervalMs * 0.4);
+// Sem `intervalMs`, o intervalo é o de cada dia: num período em que o xDrip mudou de 1–2 min para
+// 4 min, o intervalo do período todo (4 min → janela de 96 s) apagava leituras reais dos dias rápidos.
+export function dedupeReadings(readings, intervalMs = null) {
+    const windowOf = list => Math.min(2 * MIN, (intervalMs ?? detectInterval(list)) * 0.4);
+    const days = new Map();
+    for (const r of readings) {
+        const key = intervalMs ? 0 : dayOf(r);
+        if (!days.has(key)) days.set(key, []);
+        days.get(key).push(r);
+    }
+    const windows = new Map([...days].map(([key, list]) => [key, windowOf(list)]));
     const out = [];
     for (const r of readings) {
         const last = out[out.length - 1];
+        // na virada de um dia rápido para um lento vale a janela menor dos dois
+        const windowMs = last && Math.min(windows.get(intervalMs ? 0 : dayOf(r)), windows.get(intervalMs ? 0 : dayOf(last)));
         if (last && r.timeMs - last.timeMs < windowMs) continue;
         out.push(r);
     }
     return out;
+}
+
+function dayOf(r) {
+    return r.dayKey ?? Math.floor(r.timeMs / DAY);
 }
 
 // Percentual do período com o sensor ativo, pelo tempo coberto: duas leituras seguidas a até

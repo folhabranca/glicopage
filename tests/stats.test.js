@@ -53,6 +53,16 @@ Deno.test('dedupeReadings remove envios duplicados de dois uploaders', () => {
     assert.equal(dedupeReadings(series([1, 2, 3, 4, 5, 6], 1)).length, 6);
 });
 
+Deno.test('dedupeReadings: intervalo que muda no período (1 min num dia, 4 min nos outros) preserva as leituras reais', () => {
+    const DAY = 24 * 60 * MIN;
+    const fast = series(new Array(24 * 60).fill(100), 1);                   // dia 1: a cada 1 min
+    const slow = series(new Array(6 * 24 * 15).fill(100), 4, T0 + DAY);     // dias 2–7: a cada 4 min
+    const dup = annotate({ val: 101, timeMs: slow[10].timeMs + 40 * 1000, date: new Date(slow[10].timeMs + 40 * 1000) });
+    const all = [...fast, ...slow, dup].sort((a, b) => a.timeMs - b.timeMs);
+    // no período todo o intervalo típico é 4 min; antes a janela de 96 s apagava os dias de 1 min
+    assert.equal(dedupeReadings(all).length, fast.length + slow.length);
+});
+
 Deno.test('sensorCoverage respeita o intervalo do sensor', () => {
     const day5 = series(new Array(288).fill(100), 5);
     assert.ok(sensorCoverage(day5, T0, T0 + 24 * 60 * MIN - 1) > 99);

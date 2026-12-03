@@ -10,6 +10,10 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 - **Número maior no ícone da aba:** a gota ficou mais redonda, com a ponta curta, e o número é desenhado alto e um pouco estreito, para caber no corpo dela: os de 3 dígitos ficam cerca de 25% mais altos, e em mmol/L ("10,4") mais ainda.
 
+### Correções
+
+- **Leituras reais descartadas como duplicadas:** quando o intervalo do sensor mudava no período (o xDrip passou de 1–2 min para 4 min), o relatório, o diário e a comparação usavam a janela de duplicadas do período todo e apagavam até 27% das leituras dos dias mais rápidos. Agora a janela é a de cada dia; num teste com 14 dias reais, o relatório voltou a ter as mesmas leituras, média e tempo no alvo que os relatórios do Nightscout.
+
 ## 0.013 — 03/12/2026
 
 A faixa da estimativa passa a olhar a situação de agora (mais estreita quando nada está agindo), o ícone da aba vira uma gota, e a qualidade do sensor fala em "perto do glicosímetro".
