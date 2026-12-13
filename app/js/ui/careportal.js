@@ -8,6 +8,7 @@ import { t, K } from '../i18n.js';
 import { withSite } from '../sites.js';
 import { ago } from '../today.js';
 import { pickedSite, clearPickedSite, siteNote, loadCareSites, sitesChanged } from './sites.js';
+import { onDataChanged } from '../changes.js';
 
 let lastTreatments = null; // para redesenhar ao trocar a unidade
 let canDelete = null; // a credencial pode apagar tratamentos? null: não dá para saber
@@ -414,6 +415,13 @@ async function registerSensorChange() {
 }
 
 export function initCareportal() {
+    // Outra aba gravou neste Nightscout: a lista dos registros e os locais buscam de novo (as gravações
+    // desta aba já buscam sozinhas)
+    onDataChanged(({ remote }) => {
+        if (!remote || $('nav-careportal')?.getAttribute('aria-selected') !== 'true') return;
+        loadTreatments();
+        sitesChanged();
+    });
     $('treat-submit')?.addEventListener('click', submitTreatment);
     $('treat-sensor-change')?.addEventListener('click', registerSensorChange);
     renderGlucosePlaceholder();

@@ -1204,53 +1204,46 @@ async function tests(page) {
     const noLoop = await page.eval(`$('conn-toggle').click(); await wait(1500); document.body.click(); await wait(200);
         return { loop: $('loop-row').checkVisibility(), reason: $('loop-reason-row').checkVisibility(), temp: $('temp-basal-row').checkVisibility(),
             card: $('loop-card').checkVisibility(), sensor: $('age-sensor').checkVisibility(), note: $('forecast-note').textContent };`);
-    // Com carboidratos ativos, a estimativa segue a forma escolhida para o COB e diz qual foi
-    const carbShape = await page.eval(`const read = () => ({ cob: $('cob').textContent, detail: $('forecast-detail').textContent,
-            proj: Chart.getChart($('forecast-chart'))?.data.datasets.find(d => d.id === 'projection')?.data.map(p => Math.round(p.y)).join(',') });
-        const time = read();
-        $('cob-mode-toggle').click(); await wait(200);
-        document.querySelector('input[name="cob-mode"][value="sensor"]').click(); await wait(2500);
-        const sensor = read();
-        document.querySelector('input[name="cob-mode"][value="time"]').click(); await wait(2500);
-        $('cob-mode-toggle').click(); await wait(200);
-        return { time, sensor };`);
+    // Sem loop: a estimativa pelas curvas parecidas, com o histórico de 30 dias buscado em segundo plano
+    const analog = await page.eval(`for (let i = 0; i < 150 && !/curvas parecidas/.test($('forecast-note').textContent); i++) await wait(100);
+        await wait(300);
+        const chart = Chart.getChart($('forecast-chart'));
+        return { note: $('forecast-note').textContent, detail: $('forecast-detail').textContent,
+            band: chart.data.datasets.filter(d => /Faixa/.test(d.label)).map(d => d.data.length), projection: chart.data.datasets.find(d => d.label === 'Projeção')?.data.length };`);
+    // (a busca dos 30 dias pode ter começado antes, ao abrir o Tempo real: conta o registro inteiro)
+    const analogLog = (await (await fetch(`${NS}/__log`)).json()).filter(e => e.path.includes('entries/sgv') && e.query.includes('find[date][$gte]'));
+    const analogOldest = Math.min(...analogLog.map(e => Number(new URLSearchParams(e.query).get('find[date][$gte]'))));
     await fetch(`${NS}/__control?noLoop=0`);
     await page.eval(`$('conn-toggle').click(); await wait(1500); document.body.click(); await wait(200);`);
     check('tempo real sem loop: o card do loop some, o sensor fica no card da glicose e a projeção é a do app',
         !noLoop.loop && !noLoop.reason && !noLoop.temp && !noLoop.card && noLoop.sensor && !/AAPS|OpenAPS/.test(noLoop.note) && /em \d+ min/.test(noLoop.note), JSON.stringify(noLoop));
 
-    check('tempo real sem loop: com carboidratos ativos, a estimativa segue a forma do COB (pelo tempo: 20 min de espera e a absorção do perfil; pelo sensor: como o AAPS)',
-        /[1-9]\d* g/.test(carbShape.time.cob) && /20 min depois da refeição e seguem a \d+ g\/h/.test(carbShape.time.detail)
-        // pelo sensor, a subida do mock já consumiu os carboidratos: COB 0 e nenhuma frase sobre a forma
-        && (/seguem a subida que o sensor mostra agora/.test(carbShape.sensor.detail) || (carbShape.sensor.cob === '0 g' && !/Os carboidratos/.test(carbShape.sensor.detail)))
-        && carbShape.time.proj !== carbShape.sensor.proj, JSON.stringify(carbShape));
+    check('tempo real sem loop: estimativa pelas curvas parecidas (30 dias buscados à parte), com a faixa dos momentos parecidos e a de 30 min atrás em "Como ler o gráfico", sem IOB/COB',
+        /^Estimativa pelas curvas parecidas — em 90 min: \d+ mg\/dL \(faixa \d+–\d+\)$/.test(analog.note)
+        && /^A estimativa é o que a glicose fez depois dos 40 momentos dos últimos (29|30|31) dias mais parecidos com agora/.test(analog.detail)
+        && /Faixa: em 90 min, 8 em cada 10 desses momentos ficaram de \d+ abaixo a \d+ acima da estimativa/.test(analog.detail)
+        && /Há 30 min, a estimativa para agora era \d+ mg\/dL/.test(analog.detail) && !/IOB|COB|Os carboidratos/.test(analog.detail)
+        && analog.band.every(n => n > 10) && analog.projection > 10 && Date.now() - analogOldest > 29.5 * 86400000,
+        JSON.stringify({ ...analog, requests: analogLog.length, days: (Date.now() - analogOldest) / 86400000 }));
 
-    // Sem loop e sem carboidratos registrados: estimativa pelo hábito, com o padrão dos últimos 14
-    // dias buscado em segundo plano (uma vez) e a faixa em volta
-    const logBefore = (await (await fetch(`${NS}/__log`)).json()).length;
-    await fetch(`${NS}/__control?noLoop=1&noCarbs=1`);
+    // Sem loop e sem histórico para as curvas parecidas (2 dias de leituras): estimativa pelo hábito
+    await fetch(`${NS}/__control?noLoop=1&history=2`);
     await page.goto(SITE);
     // (lembrando a conexão, como estava: os testes seguintes abrem a página já conectada)
     const habit = await page.eval(`${CONNECT(NS, true)} $('nav-live').click();
-        for (let i = 0; i < 100 && !/testes\\)/.test($('forecast-detail').textContent); i++) await wait(100);
+        for (let i = 0; i < 100 && !/Há 30 min/.test($('forecast-detail').textContent); i++) await wait(100);
+        await wait(1500);
         const chart = Chart.getChart($('forecast-chart'));
         return { note: $('forecast-note').textContent, detail: $('forecast-detail').textContent, detailShown: !$('forecast-detail').classList.contains('hidden'), noteH: $('forecast-note').getBoundingClientRect().height, band: chart.data.datasets.filter(d => /Faixa/.test(d.label)).map(d => d.data.length),
             projection: chart.data.datasets.find(d => d.label === 'Projeção')?.data.length };`);
-    const habitLog = (await (await fetch(`${NS}/__log`)).json()).slice(logBefore).filter(e => e.path.includes('entries/sgv') && e.query.includes('find[date][$gte]'));
-    const oldest = Math.min(...habitLog.map(e => Number(new URLSearchParams(e.query).get('find[date][$gte]'))));
-    await fetch(`${NS}/__control?noLoop=0&noCarbs=0`);
+    await fetch(`${NS}/__control?noLoop=0&history=0`);
     await page.goto(SITE);
     await page.eval(`${CONNECT(NS, true)} $('nav-live').click(); await wait(1500);`);
-    check('tempo real sem carboidratos registrados: estimativa pelo hábito (padrão de 14 dias buscado à parte), numa linha só com a faixa; como foi feita, quanto erra nos 14 dias e a de 30 min atrás, em "Como ler o gráfico"',
+    check('tempo real sem histórico para as curvas parecidas: estimativa pelo hábito, numa linha só com a faixa, e a de 30 min atrás em "Como ler o gráfico"',
         /^Estimativa pelo hábito — em 90 min: \d+ mg\/dL \(faixa \d+–\d+\)$/.test(habit.note) && habit.noteH < 30
-        && habit.detailShown && /^Sem carboidratos registrados, a estimativa segue o que a glicose costuma fazer neste horário nos últimos 14 dias\./.test(habit.detail)
-        && !/IOB/.test(habit.detail)
-        // a faixa e o erro vêm da própria estimativa refeita nos 14 dias (habitSkill); e a de 30 min atrás comparada com agora
-        // pelos instantes dos 14 dias parecidos com agora (sem nada agindo, parte do dia, tendência) quando há o bastante
-        && /Faixa: nos (últimos 14 dias|momentos dos últimos 14 dias parecidos com agora \([^)]+\)), em 90 min a glicose ficou de \d+ abaixo a \d+ acima desta estimativa/.test(habit.detail)
-        && /(Nos últimos 14 dias|Nesses momentos), esta estimativa errou em média \d+ mg\/dL em 30 min e \d+ mg\/dL em 60 min \(\d+ testes\)/.test(habit.detail)
-        && /Há 30 min, a estimativa para agora era \d+ mg\/dL/.test(habit.detail) && habit.band.every(n => n > 10) && habit.projection > 10
-        && Date.now() - oldest > 13.5 * 86400000, JSON.stringify({ ...habit, requests: habitLog.length, days: (Date.now() - oldest) / 86400000 }));
+        && habit.detailShown && /^Ainda sem histórico para as curvas parecidas, a estimativa (segue o que a glicose costuma fazer neste horário|puxa a glicose para a mediana)/.test(habit.detail)
+        && !/IOB/.test(habit.detail) && /Há 30 min, a estimativa para agora era \d+ mg\/dL/.test(habit.detail)
+        && habit.band.every(n => n > 10) && habit.projection > 10, JSON.stringify(habit));
 
     // Careportal: insulina negativa não grava; dose grande pede confirmação (aqui, recusada)
     const postsBefore = (await (await fetch(`${NS}/__log`)).json()).filter(e => e.method === 'POST').length;
@@ -1367,6 +1360,42 @@ async function tests(page) {
     check('Careportal: horário passado ("−30 min") grava meia hora atrás e avisa da insulina ativa; horário no futuro não grava',
         past.follows && /futuro/.test(past.future) && !(await posted()).some(t => t.notes === 'futuro') && /há 30 min/.test(past.hint) && /insulina ativa/.test(past.hint)
         && /com o horário/.test(past.saved) && past.reset && pastAgo > 29 && pastAgo < 31.5, JSON.stringify({ past, pastPosted, pastAgo }));
+    // Registro gravado: o Tempo real busca na hora (mesmo com o Careportal aberto), e o Diário e o
+    // Relatório, já carregados, buscam de novo ao voltar a eles
+    await page.eval(`${CONNECT(NS, false, CARE_TOKEN)} $('nav-daily').click(); await wait(1500); $('nav-careportal').click(); await wait(800);`);
+    const nsLog = async () => (await (await fetch(`${NS}/__log`)).json());
+    const beforeSave = (await nsLog()).length;
+    const saveFlow = await page.eval(`$('treat-notes').value = 'atualiza tudo'; $('treat-submit').click();
+        for (let i = 0; i < 30 && !/Gravado/.test($('treat-feedback').textContent); i++) await wait(100);
+        await wait(1200);
+        return { saved: $('treat-feedback').textContent };`);
+    const afterSave = await nsLog();
+    const liveRefetch = afterSave.slice(beforeSave).some(e => e.path === '/api/v1/treatments.json' && decodeURIComponent(e.query).includes('count=1000'));
+    await page.eval(`$('nav-daily').click(); await wait(1500);`);
+    const afterDaily = await nsLog();
+    const dailyRefetch = afterDaily.slice(afterSave.length).some(e => e.path.includes('entries'));
+    await page.eval(`$('nav-report').click(); for (let i = 0; i < 100 && !document.body.classList.contains('report-drawn'); i++) await wait(100); await wait(1000);`);
+    const reportRefetch = (await nsLog()).slice(afterDaily.length).some(e => e.path.includes('entries'));
+    await page.eval(`$('nav-live').click(); await wait(300);`);
+    check('Careportal: um registro gravado atualiza na hora o Tempo real e faz o Diário e o Relatório buscarem de novo',
+        /Gravado/.test(saveFlow.saved) && liveRefetch && dailyRefetch && reportRefetch, JSON.stringify({ saveFlow, liveRefetch, dailyRefetch, reportRefetch }));
+    // Outra aba do mesmo aparelho conectada ao mesmo Nightscout (o painel, outra janela): busca na hora também
+    const otherPage = await e2ePage();
+    let otherTab = null;
+    try {
+        await otherPage.goto(SITE);
+        await otherPage.eval(`${CONNECT(NS, false, CARE_TOKEN)} $('nav-live').click(); await wait(1500);`);
+        const mark = await otherPage.eval('return performance.now();');
+        await page.eval(`$('nav-careportal').click(); await wait(800); $('treat-notes').value = 'outra aba'; $('treat-submit').click();
+            for (let i = 0; i < 30 && !/Gravado/.test($('treat-feedback').textContent); i++) await wait(100);
+            await wait(1200); $('nav-live').click(); await wait(300);`);
+        otherTab = await otherPage.eval(`return { hidden: document.hidden, fetched: performance.getEntriesByType('resource')
+            .filter(e => e.startTime > ${mark} && e.name.includes('treatments.json') && decodeURIComponent(e.name).includes('count=1000')).length };`);
+    } finally {
+        await otherPage.send('Page.close').catch(() => {});
+        otherPage.close();
+    }
+    check('Careportal: outra aba do mesmo Nightscout neste aparelho também busca na hora (BroadcastChannel)', otherTab?.fetched > 0, JSON.stringify(otherTab));
     // Contador de carboidratos: o horário da refeição vai com os carboidratos para o formulário
     const mealTime = await page.eval(`${CONNECT(NS, false, CARE_TOKEN)} $('nav-careportal').click(); await wait(800);
         const shown = $('meal-time-field').checkVisibility();

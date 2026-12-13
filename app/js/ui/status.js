@@ -21,6 +21,7 @@ import { fetchEntries } from '../entries.js';
 import { computeTrend, trendChange } from '../trend.js';
 import { paintGlance, clearGlance, initTabGlance } from './tabGlance.js';
 import { t, K } from '../i18n.js';
+import { onDataChanged } from '../changes.js';
 
 // Seta de tendência: [símbolo, texto, tom]. Calculada pela página com as leituras mais recentes
 // (trend.js); sem leituras suficientes, a que o uploader manda em `direction`.
@@ -490,6 +491,10 @@ function renderStatus([status, auth, entries, db, devices, props, profile, treat
 }
 
 onCobModeChange(() => runDiagnosis());
+
+// Gravação pelo app (aqui ou noutra aba): busca na hora, em qualquer aba do app, sem esperar a
+// conferência. Página escondida: a busca vem ao aparecer (visibilitychange)
+onDataChanged(() => { if (state.client && state.connected && !document.hidden) runDiagnosis(); });
 
 onRedraw(() => {
     if (lastResults) renderStatus(lastResults);

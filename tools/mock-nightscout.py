@@ -15,7 +15,8 @@ Controles: GET http://localhost:8788/__log (requisições recebidas),
            GET http://localhost:8788/__control?stale=1&slow=0.5&oldDelete=1&noLoop=1 (dados parados há 40 min, ou N min com stale=N>1 / atraso por requisição em s /
            DELETE responde OK sem apagar, como o Nightscout ≤ 15.0.8 com _id gravado pelo uploader / devicestatus sem loop);
            gap=1: faltam as leituras de 70 e 65 min atrás (buraco de 15 min na linha);
-           gap=150-390: faltam as leituras entre 150 e 390 min atrás (sensor parado por horas)
+           gap=150-390: faltam as leituras entre 150 e 390 min atrás (sensor parado por horas);
+           history=2: leituras só dos últimos 2 dias (o Tempo real fica com a estimativa pelo hábito)
 Os dados de devicestatus e tratamentos trazem HTML malicioso de propósito (teste de injeção).
 """
 import datetime, hashlib, json, math, os, random, re, sys, threading, time
@@ -43,7 +44,7 @@ def now_ms():
     return int(time.time() * 1000) + OFFSET_MS
 # late: a leitura mais nova ainda não chegou (uploader atrasado); bump: chegou com tudo diferente
 # (glicose, insulina e carboidratos ativos, basal, loop, bateria e um bolus com carboidratos novos)
-LOG, CONTROL = [], {'stale': False, 'slow': 0.0, 'oldDelete': False, 'noLoop': False, 'late': False, 'bump': False, 'lateBolus': False, 'gap': False, 'at': 0, 'loopStopped': False, 'noCarbs': False}
+LOG, CONTROL = [], {'stale': False, 'slow': 0.0, 'oldDelete': False, 'noLoop': False, 'late': False, 'bump': False, 'lateBolus': False, 'gap': False, 'at': 0, 'loopStopped': False, 'noCarbs': False, 'history': 0}
 DELETED = set()  # _id das leituras apagadas pela página de limpeza
 TREATMENTS = [{'_id': 't1', 'eventType': 'Note', 'notes': '<img src=x onerror=alert(1)>', 'created_at': '2026-01-01T10:00:00Z'}]
 
@@ -215,7 +216,8 @@ class NS(BaseHTTPRequestHandler):
             CONTROL['lateBolus'] = q.get('lateBolus', ['0'])[0] == '1'  # bolus de 2 U há 2 min, que chegou depois
             gap = q.get('gap', ['0'])[0]  # 1: sem as leituras de 70 e 65 min atrás (buraco de 15 min); A-B: sem as de A a B min atrás
             CONTROL['gap'] = (60, 75) if gap == '1' else tuple(int(v) for v in gap.split('-')) if '-' in gap else False
-            CONTROL['noCarbs'] = q.get('noCarbs', ['0'])[0] == '1'  # bolus sem carboidratos registrados (estimativa pelo hábito)
+            CONTROL['noCarbs'] = q.get('noCarbs', ['0'])[0] == '1'  # bolus sem carboidratos registrados
+            CONTROL['history'] = float(q.get('history', ['0'])[0] or 0)  # N: leituras só dos últimos N dias (sem histórico para as curvas parecidas)
             CONTROL['at'] = int(q.get('at', ['0'])[0] or 0)  # relógio parado (ms), para o teste não depender da hora
             return self.j(CONTROL)
         if p.startswith('/api/v2/authorization/request/'):
@@ -257,6 +259,8 @@ class NS(BaseHTTPRequestHandler):
             if CONTROL['slow']:
                 time.sleep(CONTROL['slow'])
             gte = (int(q['find[date][$gte]'][0]) + FIVE - 1) // FIVE * FIVE
+            if CONTROL['history']:
+                gte = max(gte, (now - int(CONTROL['history'] * 86400000)) // FIVE * FIVE)
             lte = min(int(q.get('find[date][$lte]', [now])[0]), now)  # sem $lte: até agora, como o Nightscout
             out = [{'_id': f'{t:023x}0', 'sgv': sgv(t), 'date': t, 'device': 'xDrip'} for t in range(gte, lte + 1, FIVE)]
             out += [{'_id': f'{t:023x}1', 'sgv': sgv_at(t), 'date': t + 30000, 'device': 'AAPS'} for t in range(gte, lte + 1, 12 * FIVE)]  # 2º uploader

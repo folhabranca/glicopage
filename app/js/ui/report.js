@@ -37,6 +37,7 @@ import { withAlpha, rangeFill, shade, TIGHT_SHADE } from '../palette.js';
 import { t, K, fmtInt, locale, weekOrder } from '../i18n.js';
 import { weekdayName } from './dayView.js';
 import { stat, stats, table, td } from './blocks.js';
+import { onDataChanged } from '../changes.js';
 
 // Abre um dia na aba Diário (ui/daily.js escuta)
 const openDay = key => document.dispatchEvent(new CustomEvent('glicopage:open-day', { detail: { key } }));
@@ -165,6 +166,14 @@ export async function loadReport() {
         }
     }
 }
+
+// Gravação pelo app (Careportal, aqui ou noutra aba): o relatório aberto busca de novo na hora; fechado,
+// busca ao abrir a aba (settings.js busca quando reportClient não é o cliente de agora)
+onDataChanged(() => {
+    if (!state.client || !state.reportClient) return;
+    state.reportClient = null;
+    if (state.connected && $('nav-report')?.getAttribute('aria-selected') === 'true') loadReport();
+});
 
 // Avisa sobre trechos que não puderam ser baixados (o relatório mostra o restante)
 function warnGaps({ failed, truncated }, treatments) {

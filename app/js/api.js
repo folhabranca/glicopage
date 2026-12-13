@@ -124,7 +124,7 @@ export function permits(granted, wanted) {
 // Cria um cliente para um Nightscout. `fetchImpl` e `pageOrigin` permitem testes.
 // `reachedBefore`: a conexão já funcionou antes (salva no navegador). Uma falha de rede, então, não é
 // CORS nem endereço errado: é a internet do aparelho ou o Nightscout fora do ar (networkError).
-export function createClient({ baseUrl, credential = '', fetchImpl = globalThis.fetch.bind(globalThis), pageOrigin = globalThis.location?.origin, timeoutMs = LIMITS.requestTimeoutMs, reachedBefore = false }) {
+export function createClient({ baseUrl, credential = '', fetchImpl = globalThis.fetch.bind(globalThis), pageOrigin = globalThis.location?.origin, timeoutMs = LIMITS.requestTimeoutMs, reachedBefore = false, onWrite = null }) {
     let reached = reachedBefore;
     const base = normalizeBaseUrl(baseUrl);
     const cred = String(credential || '').trim();
@@ -264,7 +264,17 @@ export function createClient({ baseUrl, credential = '', fetchImpl = globalThis.
         } finally {
             if (shared && memo.get(key)?.answer === answer) drop(key);
         }
-        if (method === 'GET' && result.status >= 200 && result.status < 300) keep(key, result, url);
+        const ok = result.status >= 200 && result.status < 300;
+        if (method === 'GET' && ok) keep(key, result, url);
+        // Gravou ou excluiu: as páginas buscam de novo na hora (changes.js). O aviso não pode
+        // derrubar a gravação, que já deu certo
+        if (method !== 'GET' && ok && onWrite) {
+            try {
+                onWrite({ method, path });
+            } catch (err) {
+                console.error(err);
+            }
+        }
         return toResponse(result);
     }
 
@@ -287,6 +297,8 @@ export function createClient({ baseUrl, credential = '', fetchImpl = globalThis.
         getJson,
         post: (path, data) => request(path, { method: 'POST', body: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } }),
         del: path => request(path, { method: 'DELETE' }),
+        // Esquece as respostas guardadas (outra aba gravou neste Nightscout)
+        forget: forgetAll,
         // A credencial permite `permission`? true/false; null quando não dá para saber (sem
         // credencial, ou Nightscout que não manda as permissões com o JWT). API secret: tudo.
         allows: async permission => {

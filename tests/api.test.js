@@ -282,3 +282,19 @@ Deno.test('falha de rede: nunca respondeu (CORS/endereço), parou de responder n
         assert.equal(saved.network, 'lost');
     }
 });
+
+Deno.test('createClient avisa depois de gravar ou excluir com sucesso (onWrite), não em leitura nem em falha', async () => {
+    const writes = [];
+    const { impl } = fakeFetch({
+        '/api/v1/treatments': () => ({ ok: 1 }),
+        '/api/v1/treatments/x': () => ({ __status: 500, body: {} }),
+        '/api/v1/entries.json': () => []
+    });
+    const client = createClient({ baseUrl: 'https://ns.example.com', credential: 'minha-senha-super-secreta', fetchImpl: impl, pageOrigin: 'https://app.example.com', onWrite: w => writes.push(w) });
+    await client.getJson('/api/v1/entries.json');
+    assert.equal(writes.length, 0);
+    await client.post('/api/v1/treatments', { carbs: 10 });
+    assert.deepEqual(writes, [{ method: 'POST', path: '/api/v1/treatments' }]);
+    await client.del('/api/v1/treatments/x');
+    assert.equal(writes.length, 1); // falhou: nada mudou no Nightscout
+});

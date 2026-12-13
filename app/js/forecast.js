@@ -2,9 +2,13 @@
 //
 // 1º) Se o Loop / AAPS / OpenAPS publicou a própria previsão no devicestatus, ela é usada.
 //     É calculada pelo algoritmo que de fato controla a bomba, com o perfil completo.
-// 2º) Sem carboidratos registrados (ou sem ISF e relação no perfil), a estimativa pelo hábito
+// 2º) Sem o loop, a estimativa pelas curvas parecidas (analogForecast): o que a glicose fez depois
+//     dos momentos dos últimos 30 dias mais parecidos com agora (a última hora, o horário e a insulina
+//     das últimas 4 h). Até haver ~3 dias de histórico, a estimativa pelo hábito
 //     (habitForecast): a glicose volta, aos poucos, ao que costuma ser naquele horário.
-// 3º) Com carboidratos registrados, estimativa local simplificada (localForecast):
+// A estimativa local com IOB/COB (localForecast) fica aqui, mas o Tempo real não a usa mais: nos
+// dados reais de uma pessoa com canetas, ela errava bem mais do que as outras duas (34,5 mg/dL em
+// 60 min, contra 19,7 do hábito), prevendo quedas pela insulina que não vinham. Como ela é:
 //     - momento: inclinação dos últimos 25 min, aplicada de forma decrescente só nos
 //       primeiros 15 min. A tendência já embute a ação atual de insulina e carboidratos, por
 //       isso não é estendida além disso. 25/15 min em vez de 15/20: num backtest com 60 dias de um
@@ -454,4 +458,176 @@ export function situationSkill(skill, now, { min = SITUATION_MIN, lowQ = HABIT_B
         if (summary) return { origins: subset.length, ...summary, filters };
     }
     return null;
+}
+
+// ---------- Curvas parecidas (sem o loop) ----------
+//
+// O que a glicose fez depois dos momentos dos últimos 30 dias mais parecidos com agora: a forma da
+// curva na última hora, o valor atual, o horário, a insulina rápida das últimas 4 h (bolus, sem os
+// microbolus do loop) e há quanto tempo foi o último bolus. A estimativa é a média ponderada (pela
+// proximidade) do que veio depois dos 40 mais parecidos, e a faixa, onde 8 em cada 10 deles ficaram.
+// Não usa ISF, relação nem a curva da insulina: o efeito da insulina e da comida desta pessoa já está
+// no que aconteceu depois. Backtest com os dados reais de uma pessoa com canetas (27/11 a 13/12, cada
+// dia comparado só com os 30 dias antes dele): erro médio de 13,7 / 19,3 / 22,9 mg/dL em 30 / 60 /
+// 90 min, contra 14,5 / 19,9 / 22,5 do hábito e ~19 / 25,6 / 28 da escolha anterior (hábito ou
+// IOB/COB); nas subidas que o hábito não esperava (≥ 40 mg/dL em 1 h), 48 contra 60 em 60 min; a
+// glicose real ficou dentro da faixa 77 a 79% das vezes. Sem a insulina, 19,9 em 60 min (53 nas
+// subidas). Os gramas de carboidrato pioraram a estimativa (19,8; e 18,7 contra 18,3 mesmo só com
+// dias de carboidrato registrado): com canetas, o bolus já diz quanto se comeu; e nos dias sem
+// registro a refeição aparece como 0 g e afasta justamente as refeições parecidas. Com 14 dias de
+// histórico, 0,3 mg/dL a mais do que com 30; com 20 ou 60 vizinhos, até 0,4 a mais ou a menos.
+export const ANALOG_DAYS = 30;
+export const ANALOG_K = 40;
+export const ANALOG_MIN_ROWS = 400; // ~3 dias de momentos: com menos, fica a estimativa pelo hábito
+const ANALOG_EVERY_MIN = 10;
+const ANALOG_SHAPE_STEPS = 12;      // a última hora, de 5 em 5 min
+const ANALOG_GAP_MS = 15 * MIN;     // entre duas leituras mais longe que isso, não se interpola
+const ANALOG_DOSE_MS = 4 * HOUR;
+
+
+// Glicose num instante: a leitura a até 2,5 min, ou a reta entre as duas em volta (até 15 min uma da
+// outra); null num buraco. `rd` em ordem de tempo.
+function sampler(rd) {
+    const times = rd.map(r => r.timeMs);
+    return ms => {
+        let lo = 0, hi = rd.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (times[mid] < ms) lo = mid + 1;
+            else hi = mid;
+        }
+        const a = rd[lo - 1], b = rd[lo];
+        if (b && Math.abs(b.timeMs - ms) <= 2.5 * MIN) return b.val;
+        if (a && Math.abs(a.timeMs - ms) <= 2.5 * MIN) return a.val;
+        if (!a || !b || b.timeMs - a.timeMs > ANALOG_GAP_MS) return null;
+        return a.val + (b.val - a.val) * (ms - a.timeMs) / (b.timeMs - a.timeMs);
+    };
+}
+
+// Os bolus dos registros (sem os microbolus do loop), em ordem de tempo: [{ at, insulin }]
+export function analogDoses(treatments) {
+    return (Array.isArray(treatments) ? treatments : [])
+        .map(tr => ({ at: doseTime(tr), insulin: bolusOf(tr) }))
+        .filter(d => isFinite(d.at) && d.insulin > 0)
+        .sort((a, b) => a.at - b.at);
+}
+
+// As variáveis de um momento, ou null sem leituras suficientes na última hora
+function analogFeatures(sample, doses, at, clock) {
+    const now = sample(at);
+    if (now === null) return null;
+    const shape = [];
+    let missing = 0;
+    for (let k = ANALOG_SHAPE_STEPS; k >= 1; k--) {
+        const v = sample(at - k * 5 * MIN);
+        if (v === null) missing++;
+        shape.push(v);
+    }
+    if (missing > 3) return null;
+    // buracos curtos: o vizinho mais próximo já conhecido (no fim, o valor de agora)
+    for (let i = shape.length - 1; i >= 0; i--) if (shape[i] === null) shape[i] = i + 1 < shape.length ? shape[i + 1] : now;
+    const p = clock.parts(at);
+    const angle = 2 * Math.PI * (p.hour + p.minute / 60) / 24;
+    let insulin = 0, lastBolus = -Infinity;
+    for (const d of doses) {
+        if (d.at > at) break;
+        if (at - d.at <= ANALOG_DOSE_MS) insulin += d.insulin;
+        lastBolus = d.at;
+    }
+    // há quanto tempo foi o último bolus, em horas (até 24): e^(−h) pesa mais o que foi há pouco
+    const recency = Math.exp(-Math.min(24, (at - lastBolus) / HOUR));
+    return [...shape.map(v => v - now), now, Math.sin(angle), Math.cos(angle), insulin, recency];
+}
+
+// Os momentos passados (um a cada 10 min) com o que a glicose fez nos 90 min seguintes, já
+// padronizados para a busca. `doses`: de analogDoses. Puro. null com menos de `minRows` momentos.
+export function analogLibrary(readings, doses, { clock, everyMin = ANALOG_EVERY_MIN, horizonMin = 90, stepMin = 5, minRows = ANALOG_MIN_ROWS } = {}) {
+    const rd = (Array.isArray(readings) ? readings : []).filter(r => r?.val > 0 && isFinite(r.timeMs)).sort((a, b) => a.timeMs - b.timeMs);
+    if (rd.length < 2 || !clock) return null;
+    const sample = sampler(rd);
+    const ds = Array.isArray(doses) ? doses : [];
+    const steps = Math.floor(horizonMin / stepMin);
+    const X = [], Y = [], days = new Set();
+    let i = 0;
+    for (let o = rd[0].timeMs + 60 * MIN; o <= rd[rd.length - 1].timeMs - horizonMin * MIN; o += everyMin * MIN) {
+        while (i < rd.length - 1 && rd[i + 1].timeMs <= o + 2.5 * MIN) i++;
+        if (Math.abs(rd[i].timeMs - o) > 2.5 * MIN) continue;
+        const at = rd[i].timeMs;
+        const x = analogFeatures(sample, ds, at, clock);
+        if (!x) continue;
+        const y = [];
+        for (let s = 1; s <= steps; s++) {
+            const v = sample(at + s * stepMin * MIN);
+            if (v === null) break;
+            y.push(v - rd[i].val);
+        }
+        if (y.length < steps) continue;
+        X.push(x);
+        Y.push(y);
+        const p = clock.parts(at);
+        days.add(`${p.year}-${p.month}-${p.day}`);
+    }
+    if (X.length < minRows) return null;
+    const d = X[0].length;
+    const mean = Array.from({ length: d }, (_, j) => X.reduce((a, x) => a + x[j], 0) / X.length);
+    const sd = mean.map((m, j) => Math.sqrt(X.reduce((a, x) => a + (x[j] - m) ** 2, 0) / X.length) || 1);
+    const z = new Float64Array(X.length * d);
+    X.forEach((x, r) => x.forEach((v, j) => { z[r * d + j] = (v - mean[j]) / sd[j]; }));
+    return { rows: X.length, d, z, y: Y, mean, sd, days: days.size, stepMin, horizonMin };
+}
+
+// Percentil ponderado de valores [{ v, w }] já em ordem
+function weightedQuantile(sorted, total, q) {
+    let acc = 0;
+    for (const x of sorted) {
+        acc += x.w;
+        if (acc >= q * total) return x.v;
+    }
+    return sorted[sorted.length - 1].v;
+}
+
+// A estimativa pelas curvas parecidas a partir da leitura mais nova de `readings`; `treatments`: os
+// registros até agora (como vêm do Nightscout, ou já passados por analogDoses). Puro. null sem biblioteca ou sem
+// leituras suficientes na última hora.
+export function analogForecast({ readings, treatments, library, clock, k = ANALOG_K, lowQ = HABIT_BAND.lowQ, highQ = HABIT_BAND.highQ }) {
+    if (!library || !clock || !Array.isArray(readings) || !readings.length) return null;
+    const rd = readings.filter(r => r?.val > 0 && isFinite(r.timeMs)).sort((a, b) => a.timeMs - b.timeMs);
+    const last = rd[rd.length - 1];
+    if (!last) return null;
+    const doses = Array.isArray(treatments) && treatments.every(x => 'at' in x) ? treatments : analogDoses(treatments);
+    const x = analogFeatures(sampler(rd), doses, last.timeMs, clock);
+    if (!x) return null;
+    const { d, z, y, mean, sd, rows } = library;
+    const q = x.map((v, j) => (v - mean[j]) / sd[j]);
+    const dist = new Float64Array(rows);
+    for (let r = 0; r < rows; r++) {
+        let s = 0;
+        for (let j = 0; j < d; j++) {
+            const diff = z[r * d + j] - q[j];
+            s += diff * diff;
+        }
+        dist[r] = s;
+    }
+    const nearest = Array.from(dist.keys()).sort((a, b) => dist[a] - dist[b]).slice(0, Math.min(k, rows));
+    const weights = nearest.map(r => 1 / (Math.sqrt(dist[r]) + 1e-3));
+    const total = weights.reduce((a, w) => a + w, 0);
+    const points = [{ timeMs: last.timeMs, val: last.val }];
+    const band = {};
+    for (let s = 0; s < y[0].length; s++) {
+        const values = nearest.map((r, i) => ({ v: y[r][s], w: weights[i] })).sort((a, b) => a.v - b.v);
+        const delta = values.reduce((a, e) => a + e.v * e.w, 0) / total;
+        const m = (s + 1) * library.stepMin;
+        points.push({ timeMs: last.timeMs + m * MIN, val: Math.round(Math.max(39, Math.min(400, last.val + delta))) });
+        band[m] = { lo: Math.min(0, weightedQuantile(values, total, lowQ) - delta), hi: Math.max(0, weightedQuantile(values, total, highQ) - delta) };
+    }
+    return {
+        source: t('forecast.analog'),
+        usesProfile: false,
+        analog: true,
+        neighbors: nearest.length,
+        days: library.days,
+        slope: recentSlope(rd, SLOPE_WINDOW_MIN * MIN),
+        band,
+        points
+    };
 }

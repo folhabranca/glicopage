@@ -18,6 +18,7 @@ import { wirePeriod, selectedPeriod } from './periodPicker.js';
 import { loadingCard } from './loading.js';
 import { onCobModeChange, insulinCurve, cobMode } from './insulinCurve.js';
 import { t, K } from '../i18n.js';
+import { onDataChanged } from '../changes.js';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -32,6 +33,7 @@ let data = null;        // { client, period, readings, treatments, profiles, ins
 let rows = [];          // [{ el, draw }] dos dias na tela
 let observer = null;
 let pendingKey = null;  // dia pedido de fora (clique no relatório): rola até ele depois de carregar
+let stale = false;     // o app gravou depois desta busca: a volta à aba busca de novo
 let shown = null;       // o que está desenhado ({ data, look }): voltar à aba sem mudança não redesenha
 
 const isDailyTab = () => $('nav-daily')?.getAttribute('aria-selected') === 'true';
@@ -81,13 +83,14 @@ export async function loadDaily({ force = false } = {}) {
         showNotice(err.message);
         return;
     }
-    if (!force && data && data.client === client && data.period.start === period.start && data.period.end === period.end) {
+    if (!force && !stale && data && data.client === client && data.period.start === period.start && data.period.end === period.end) {
         render();
         return;
     }
     inflight?.abort();
     const controller = new AbortController();
     inflight = controller;
+    stale = false;
     const id = loads.next();
     showLoading(true, period.days);
     try {
@@ -276,6 +279,11 @@ export function initDaily() {
         if (!isDailyTab()) return;
         drawAll();
         resizeAllCharts();
+    });
+    // Gravação pelo app (Careportal, aqui ou noutra aba): aberto, busca de novo na hora; escondido, ao voltar
+    onDataChanged(() => {
+        stale = true;
+        if (isDailyTab() && state.connected) loadDaily();
     });
     // Clique num dia do relatório: o Diário passa a mostrar o período do relatório e rola até o dia
     document.addEventListener('glicopage:open-day', event => {
