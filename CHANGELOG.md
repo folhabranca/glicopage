@@ -4,11 +4,14 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
-## Próxima versão
+## 0.015 — 13/12/2026
+
+Sem o loop, a previsão do Tempo real passa a vir das curvas parecidas e erra menos; um registro no Careportal atualiza todas as páginas na hora.
 
 ### Tempo real
 
-- **Previsão sem o salto logo depois de comer:** com carboidratos ativos, a estimativa local supunha a absorção mais rápida no minuto zero, enquanto a insulina só começa a agir depois; logo após uma refeição grande, a linha subia na hora. Agora ela segue a forma escolhida para o COB: pelo tempo, como o Nightscout (20 min de espera e depois a absorção do perfil, em g/h); pelo sensor, como o AAPS (a subida que o sensor mostra continua, diminuindo, e o que ainda não apareceu entra em pelo menos 3 h). Num teste com 19 refeições reais, a estimativa anterior ficava 75 mg/dL acima do real nos 30 min depois de comer; as duas novas erram menos em 30, 60 e 90 min. "Como ler o gráfico" diz qual forma foi usada.
+- **Registro no Careportal atualiza todas as páginas na hora:** depois de gravar ou excluir qualquer coisa pelo app (registro, troca de sensor, local da aplicação), o Tempo real busca na hora, sem esperar a próxima conferência, e o Diário e o Relatório buscam de novo (na hora, se estiverem abertos; senão, ao abrir a aba). As outras abas deste aparelho conectadas ao mesmo Nightscout (o painel, outra janela) também buscam na hora; outros aparelhos veem a mudança na conferência deles, de 30 s a 1 min.
+- **Previsão sem o loop pelas curvas parecidas:** a estimativa passa a ser o que a glicose fez depois dos 40 momentos dos últimos 30 dias mais parecidos com agora (a curva da última hora, o horário e a insulina registrada nas últimas 4 h), com a faixa onde ficaram 8 em cada 10 deles. Não usa ISF, relação de carboidratos nem a escolha do cálculo de IOB/COB. Antes, com carboidratos registrados, a página trocava o hábito pela conta com IOB/COB, que previa quedas pela insulina que não vinham. Num teste com 17 dias de dados reais, o erro médio em 60 min caiu de 25,6 para 19,3 mg/dL; nas subidas que o padrão do horário não esperava, de 60 para 48. Até haver ~3 dias de histórico, fica a estimativa pelo hábito. "Como ler o gráfico" diz de quantos momentos e dias veio a estimativa.
 
 ## 0.014 — 03/12/2026
 
