@@ -13,6 +13,7 @@ import { initMenu, closeMenus } from './menu.js';
 import { showNotice, hideNotice } from './notice.js';
 import { t } from '../i18n.js';
 import { dataChanged } from '../changes.js';
+import { forgetHistory } from '../historyStore.js';
 
 // Conectado, o painel mostra o status do servidor e o formulário fica recolhido em "Trocar de Nightscout"
 function setHeaderStatus(status) {
@@ -55,6 +56,8 @@ function rememberCredentials(client, credential) {
 }
 
 function forgetCredentials() {
+    // sem conexão lembrada, as leituras guardadas para o Tempo real (historyStore.js) saem junto
+    forgetHistory();
     local.remove('glc.url');
     local.remove('glc.token');
     session.remove('glc.secret');
@@ -130,12 +133,18 @@ async function doConnect({ silent = false } = {}) {
     state.client = null;
     state.connected = false;
     resetSession();
+    // conectar pelo formulário começa do zero; a reconexão da conexão salva reaproveita o histórico guardado
+    if (!silent) await forgetHistory();
     setHeaderStatus('connecting');
     if (btn) btn.disabled = true;
     try {
         // reconexão da conexão salva: ela já funcionou, então uma falha de rede não é CORS
         // gravou pelo app (Careportal): todas as páginas e as outras abas buscam de novo na hora
-        const client = createClient({ baseUrl: url, credential, reachedBefore: silent, onWrite: () => dataChanged() });
+        const client = createClient({ baseUrl: url, credential, reachedBefore: silent, onWrite: ({ path } = {}) => {
+            // leituras excluídas (limpeza): o histórico guardado ficou velho
+            if (/\/entries/.test(path || '')) forgetHistory();
+            dataChanged();
+        } });
         const status = await client.getJson('/api/v1/status.json');
         const clock = await loadPatientClock(client);
         state.client = client;

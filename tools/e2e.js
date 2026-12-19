@@ -1209,7 +1209,9 @@ async function tests(page) {
         await wait(300);
         const chart = Chart.getChart($('forecast-chart'));
         return { note: $('forecast-note').textContent, detail: $('forecast-detail').textContent,
+            low: $('forecast-low').classList.contains('hidden') ? null : $('forecast-low').textContent,
             band: chart.data.datasets.filter(d => /Faixa/.test(d.label)).map(d => d.data.length), projection: chart.data.datasets.find(d => d.label === 'Projeção')?.data.length };`);
+    const lowCount = Number(analog.detail.match(/Chance de baixa: em (\d+) dos 40 momentos parecidos, a glicose ficou abaixo de 70 mg\/dL nos 30 min seguintes; a partir de 8,/)?.[1] ?? NaN);
     // (a busca dos 30 dias pode ter começado antes, ao abrir o Tempo real: conta o registro inteiro)
     const analogLog = (await (await fetch(`${NS}/__log`)).json()).filter(e => e.path.includes('entries/sgv') && e.query.includes('find[date][$gte]'));
     const analogOldest = Math.min(...analogLog.map(e => Number(new URLSearchParams(e.query).get('find[date][$gte]'))));
@@ -1218,11 +1220,13 @@ async function tests(page) {
     check('tempo real sem loop: o card do loop some, o sensor fica no card da glicose e a projeção é a do app',
         !noLoop.loop && !noLoop.reason && !noLoop.temp && !noLoop.card && noLoop.sensor && !/AAPS|OpenAPS/.test(noLoop.note) && /em \d+ min/.test(noLoop.note), JSON.stringify(noLoop));
 
-    check('tempo real sem loop: estimativa pelas curvas parecidas (30 dias buscados à parte), com a faixa dos momentos parecidos e a de 30 min atrás em "Como ler o gráfico", sem IOB/COB',
+    check('tempo real sem loop: estimativa pelas curvas parecidas (30 dias buscados à parte), com a faixa dos momentos parecidos, a chance de baixa e a de 30 min atrás em "Como ler o gráfico", sem IOB/COB',
         /^Estimativa pelas curvas parecidas — em 90 min: \d+ mg\/dL \(faixa \d+–\d+\)$/.test(analog.note)
         && /^A estimativa é o que a glicose fez depois dos 40 momentos dos últimos (29|30|31) dias mais parecidos com agora/.test(analog.detail)
         && /Faixa: em 90 min, 8 em cada 10 desses momentos ficaram de \d+ abaixo a \d+ acima da estimativa/.test(analog.detail)
         && /Há 30 min, a estimativa para agora era \d+ mg\/dL/.test(analog.detail) && !/IOB|COB|Os carboidratos/.test(analog.detail)
+        && Number.isFinite(lowCount) && /O alarme de glicose baixa continua sendo pela leitura/.test(analog.detail)
+        && (lowCount >= 8 ? new RegExp(`^Chance de baixa: em ${lowCount} dos 40 momentos parecidos com agora`).test(analog.low) : analog.low === null)
         && analog.band.every(n => n > 10) && analog.projection > 10 && Date.now() - analogOldest > 29.5 * 86400000,
         JSON.stringify({ ...analog, requests: analogLog.length, days: (Date.now() - analogOldest) / 86400000 }));
 
@@ -1244,6 +1248,29 @@ async function tests(page) {
         && habit.detailShown && /^Ainda sem histórico para as curvas parecidas, a estimativa (segue o que a glicose costuma fazer neste horário|puxa a glicose para a mediana)/.test(habit.detail)
         && !/IOB/.test(habit.detail) && /Há 30 min, a estimativa para agora era \d+ mg\/dL/.test(habit.detail)
         && habit.band.every(n => n > 10) && habit.projection > 10, JSON.stringify(habit));
+
+    // Leituras guardadas neste navegador (conexão lembrada): ao abrir de novo, busca só as últimas 12 h
+    // (sem loop, que é quando a página monta as curvas parecidas)
+    await fetch(`${NS}/__control?noLoop=1`);
+    const savedHistory = await page.eval(`$('conn-toggle').click(); await wait(1500); document.body.click(); $('nav-live').click();
+        const read = () => new Promise(res => { const r = indexedDB.open('glc.history'); r.onerror = () => res(null);
+            r.onsuccess = () => { const db = r.result; if (!db.objectStoreNames.contains('readings')) { db.close(); res(null); return; }
+                const g = db.transaction('readings').objectStore('readings').get('${NS}'); g.onsuccess = () => { db.close(); res(g.result ? { n: g.result.times.length, days: (g.result.to - g.result.from) / 86400000 } : null); }; g.onerror = () => { db.close(); res(null); }; }; });
+        let h = null; for (let i = 0; i < 100 && !(h = await read()); i++) await wait(100);
+        return h;`);
+    const reopenBefore = (await (await fetch(`${NS}/__log`)).json()).length;
+    await page.goto(SITE);
+    const reopen = await page.eval(`for (let i = 0; i < 50 && !document.body.classList.contains('conn-remembered'); i++) await wait(100);
+        $('nav-live').click();
+        for (let i = 0; i < 150 && !/curvas parecidas/.test($('forecast-note').textContent); i++) await wait(100);
+        return { note: $('forecast-note').textContent, detail: $('forecast-detail').textContent.match(/dos últimos \\d+ dias/)?.[0] };`);
+    await fetch(`${NS}/__control?noLoop=0`);
+    const reopenLog = (await (await fetch(`${NS}/__log`)).json()).slice(reopenBefore).filter(e => e.path.includes('entries/sgv') && e.query.includes('find[date][$gte]'));
+    const reopenOldest = Math.min(...reopenLog.map(e => Number(new URLSearchParams(e.query).get('find[date][$gte]'))));
+    check('tempo real: as leituras dos 30 dias ficam guardadas com a conexão lembrada; ao abrir de novo, só as últimas 12 h (e o dia, como sempre) são buscadas, e as curvas parecidas usam os 30 dias',
+        savedHistory?.n > 5000 && savedHistory.days === 30 && reopenLog.length >= 1 && reopenLog.length <= 3
+        && (Date.now() - reopenOldest) < 25 * 3600000 && /^Estimativa pelas curvas parecidas/.test(reopen.note) && /dos últimos (29|30|31) dias/.test(reopen.detail ?? ''),
+        JSON.stringify({ savedHistory, reopen, requests: reopenLog.map(e => e.query.slice(0, 80)), hours: (Date.now() - reopenOldest) / 3600000 }));
 
     // Careportal: insulina negativa não grava; dose grande pede confirmação (aqui, recusada)
     const postsBefore = (await (await fetch(`${NS}/__log`)).json()).filter(e => e.method === 'POST').length;
@@ -1645,8 +1672,11 @@ async function tests(page) {
     // Desconectar apaga tudo
     const disc = await page.eval(`
         $('conn-forget').click(); await wait(300);
-        return { url: localStorage.getItem('glc.url'), token: localStorage.getItem('glc.token'), led: $('conn-label').textContent, input: $('conn-url').value };`);
-    check('desconectar apaga URL e credencial', !disc.url && !disc.token && !disc.input && disc.led === 'Desconectado', JSON.stringify(disc));
+        const history = await new Promise(res => { const r = indexedDB.open('glc.history'); r.onerror = () => res(-1);
+            r.onsuccess = () => { const db = r.result; if (!db.objectStoreNames.contains('readings')) { db.close(); res(0); return; }
+                const c = db.transaction('readings').objectStore('readings').count(); c.onsuccess = () => { db.close(); res(c.result); }; }; });
+        return { url: localStorage.getItem('glc.url'), token: localStorage.getItem('glc.token'), led: $('conn-label').textContent, input: $('conn-url').value, history };`);
+    check('desconectar apaga URL, credencial e as leituras guardadas', !disc.url && !disc.token && !disc.input && disc.led === 'Desconectado' && disc.history === 0, JSON.stringify(disc));
 
     // Celular: sem rolagem horizontal da página
     await page.viewport(390, 844, true);

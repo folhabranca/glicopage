@@ -1,5 +1,7 @@
 // Histórico das estimativas do Tempo real sem o loop: as leituras e os bolus e carboidratos dos
-// últimos 30 dias (as curvas parecidas usam só os bolus; o hábito, os dois), buscados uma vez em segundo plano e refeitos a cada 6 h. Fica só na memória da página.
+// últimos 30 dias (as curvas parecidas usam só os bolus; o hábito, os dois), buscados em segundo plano
+// e refeitos a cada 6 h. Com a conexão lembrada, as leituras ficam guardadas neste navegador
+// (historyStore.js) e cada carregamento busca só das últimas 12 h para cá; os bolus vêm inteiros.
 //  - curvas parecidas (forecast.js, analogForecast): os momentos desses 30 dias e o que a glicose fez
 //    depois deles (analogLibrary);
 //  - pelo hábito (habitForecast), enquanto não há histórico para as curvas parecidas: o padrão do dia
@@ -11,6 +13,8 @@ import { normalizeEntries } from '../stats.js';
 import { timeOf, isoParam, isSmb } from '../treatment.js';
 import { dailyPattern, habitSkill, HABIT_DAYS, analogDoses, analogLibrary, ANALOG_DAYS } from '../forecast.js';
 import { onReset } from '../state.js';
+import { local } from '../dom.js';
+import { planFetch, mergeReadings, packHistory, loadHistory, saveHistory } from '../historyStore.js';
 
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
@@ -66,11 +70,19 @@ async function load(client, clock, onReady) {
     const end = Math.floor((Date.now() - 10 * MIN) / (30 * MIN)) * 30 * MIN;
     const start = end - ANALOG_DAYS * DAY;
     try {
+        // conexão lembrada: o que já está guardado, e a busca só do que falta
+        const persist = local.get('glc.url') === client.baseUrl;
+        const stored = persist ? await loadHistory(client.baseUrl) : null;
+        const plan = planFetch(stored, start, end);
         const result = await fetchEntries(
             (s, e, count) => client.getJson(`/api/v1/entries/sgv.json?count=${count}&find[date][$gte]=${s}&find[date][$lte]=${e}`),
-            start, end, { sliceMs: 2 * DAY, count: 2000, concurrency: 2 });
+            plan.from, end, { sliceMs: 2 * DAY, count: 2000, concurrency: 2 });
         if (loading !== client) return;
-        const readings = normalizeEntries(result.entries, clock);
+        const fresh = normalizeEntries(result.entries, clock);
+        const merged = mergeReadings(plan.full ? null : stored, fresh, plan.from, start);
+        const readings = plan.full ? fresh : normalizeEntries(merged.times.map((date, i) => ({ date, sgv: merged.vals[i] })), clock);
+        // com algum pedaço faltando, não guarda: o próximo carregamento tenta de novo
+        if (persist && !result.failed?.length && !result.truncated?.length) saveHistory(client.baseUrl, packHistory(merged, start, end));
         const records = await doseRecords(client, start, end);
         if (loading !== client) return;
         // o hábito usa só os últimos 14 dias

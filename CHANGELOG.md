@@ -4,6 +4,13 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
+## Próxima versão
+
+### Tempo real
+
+- **Tempo real abre mais rápido:** a previsão pelas curvas parecidas baixava os 30 dias de leituras a cada vez que a página abria (num Nightscout real, ~22 mil leituras e ~7,5 MB, em 16 pedidos). Com a conexão lembrada, as leituras agora ficam guardadas neste navegador (só a hora e o valor, ~350 KB) e cada abertura busca só as últimas 12 h. Desconectar, conectar sem lembrar e excluir leituras pela limpeza apagam o que estava guardado.
+- **Chance de baixa, em texto:** sem o loop, quando em pelo menos 8 dos 40 momentos parecidos com agora a glicose ficou abaixo de 70 mg/dL nos 30 min seguintes, aparece uma linha em amarelo embaixo do gráfico dizendo quantos foram. Não toca: o alarme de glicose baixa continua pela leitura. Num teste com 70 dias de dados reais, ela apareceu antes de 7 em cada 10 hipos (cerca de 25 min antes), mas também umas 5 vezes por dia sem hipo depois; avisos pela tendência, como os das bombas, pegaram mais hipos com três vezes mais avisos sem hipo. "Como ler o gráfico" mostra a conta de agora.
+
 ## 0.015 — 13/12/2026
 
 Sem o loop, a previsão do Tempo real passa a vir das curvas parecidas e erra menos; um registro no Careportal atualiza todas as páginas na hora.
