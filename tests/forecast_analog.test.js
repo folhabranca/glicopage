@@ -85,3 +85,25 @@ Deno.test('analogForecast: null sem biblioteca ou sem leituras na última hora',
     const sparse = readings.filter(r => r.timeMs <= now - 50 * MIN || r.timeMs === now);
     assert.equal(analogForecast({ readings: sparse, treatments, library: lib, clock }), null);
 });
+
+Deno.test('analogForecast: chance de baixa conta os vizinhos que ficaram abaixo de 70 nos 30 min seguintes', () => {
+    // todo dia às 15h a glicose cai 1,5 mg/dL por min, de 110 até 60, e volta em 1 h
+    const readings = [];
+    for (let d = 0; d < 12; d++) {
+        const fall = DAY0 + d * DAY + 15 * HOUR;
+        for (let m = 0; m < 1440; m += 5) {
+            const at = DAY0 + d * DAY + m * MIN;
+            const since = (at - fall) / MIN;
+            const drop = since < 0 || since > 95 ? 0 : Math.min(50, 1.5 * since, 50 * (95 - since) / 60);
+            readings.push({ timeMs: at, val: 110 - drop });
+        }
+    }
+    const lib = analogLibrary(readings.filter(r => r.timeMs < DAY0 + 10 * DAY), [], { clock });
+    const at = now => analogForecast({ readings: readings.filter(r => r.timeMs <= now), treatments: [], library: lib, clock });
+    const falling = at(DAY0 + 11 * DAY + 15 * HOUR + 10 * MIN).lowRisk; // 95 mg/dL, caindo
+    assert.equal(falling.of, 40);
+    assert.equal(falling.min, 30);
+    assert.equal(falling.below, 70);
+    assert.ok(falling.count >= 8, `${falling.count}`);
+    assert.equal(at(DAY0 + 11 * DAY + 4 * HOUR).lowRisk.count, 0); // madrugada, parada em 110
+});

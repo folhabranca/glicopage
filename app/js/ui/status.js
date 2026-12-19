@@ -525,7 +525,7 @@ onReset(() => {
         ['loop-state', '--'], ['loop-reason', '--'], ['forecast-note', t('ui.forecast-note')],
         ['check-summary', ''], ['health-text', t('ui.health-text')], ['conn-kind', '--'], ['age-sensor', '--']
     ]) setText(elId, text);
-    ['loop-row', 'loop-reason-row', 'temp-basal-row', 'age-cannula-row', 'age-pump-battery-row', 'insulin-panel', 'loop-card', 'loop-alert'].forEach(id => show(id, false));
+    ['loop-row', 'loop-reason-row', 'temp-basal-row', 'age-cannula-row', 'age-pump-battery-row', 'insulin-panel', 'loop-card', 'loop-alert', 'forecast-low'].forEach(id => show(id, false));
     $('batteries')?.replaceChildren();
 });
 

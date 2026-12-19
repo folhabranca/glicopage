@@ -418,6 +418,8 @@ export default {
     'profileCard.pensBasal': 'Com canetas, a basal do perfil não é medida: é o valor introduzido no Nightscout para representar a insulina lenta.',
     // forecast.js analogForecast: estimativa pelas curvas parecidas
     'live.analogNote': 'A estimativa é o que a glicose fez depois dos {count} momentos dos últimos {days} dias mais parecidos com agora: a curva da última hora, a hora do dia e a insulina registada nas últimas 4 h. Não usa ISF nem relação de hidratos de carbono: o efeito deles já está no que aconteceu depois.',
+    'live.lowRisk': 'Possibilidade de valor baixo: em {count} dos {of} momentos parecidos com agora, a glicose ficou abaixo de {below} nos {min} min seguintes.',
+    'live.lowRiskNote': 'Possibilidade de valor baixo: em {count} dos {of} momentos parecidos, a glicose ficou abaixo de {below} nos {min} min seguintes; a partir de {show}, isto aparece por baixo do gráfico. Não é um alarme: num teste com 70 dias de dados reais, apareceu antes de 7 em cada 10 hipoglicemias (cerca de 25 min antes), mas também umas 5 vezes por dia sem hipoglicemia a seguir, a maioria com a glicose entre 70 e 80. O alarme de glicose baixa continua a ser pela leitura.',
     // forecast.js habitForecast: estimativa pelo hábito
     'live.habitNote': 'Ainda sem histórico para as curvas parecidas, a estimativa segue o que a glicose costuma fazer a esta hora nos últimos {days} dias. Não inclui a insulina nem os hidratos de carbono registados.',
     'live.habitRecentNote': 'Ainda sem histórico para as curvas parecidas, a estimativa puxa a glicose para a mediana das últimas horas. Com mais dias de leituras, passa a usar o padrão de cada hora e depois as curvas parecidas.',

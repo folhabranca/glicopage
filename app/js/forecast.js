@@ -480,6 +480,13 @@ export const ANALOG_DAYS = 30;
 export const ANALOG_K = 40;
 export const ANALOG_MIN_ROWS = 400; // ~3 dias de momentos: com menos, fica a estimativa pelo hábito
 const ANALOG_EVERY_MIN = 10;
+// Chance de baixa: quantos dos momentos parecidos ficaram abaixo de 70 mg/dL nos 30 min seguintes. É
+// texto, não alarme: num teste com 70 dias reais (86 hipos), a partir de 8 dos 40 apareceu antes de 7 em
+// cada 10 hipos (~25 min antes), mas também ~5 vezes por dia sem hipo depois (a maioria entre 70 e 80).
+// A linha da estimativa quase não serve para isso: é a média dos vizinhos e fica acima de 70 (6%).
+export const LOW_RISK_MGDL = 70;
+export const LOW_RISK_MIN = 30;
+export const LOW_RISK_SHOW = 0.2;
 const ANALOG_SHAPE_STEPS = 12;      // a última hora, de 5 em 5 min
 const ANALOG_GAP_MS = 15 * MIN;     // entre duas leituras mais longe que isso, não se interpola
 const ANALOG_DOSE_MS = 4 * HOUR;
@@ -613,6 +620,12 @@ export function analogForecast({ readings, treatments, library, clock, k = ANALO
     const total = weights.reduce((a, w) => a + w, 0);
     const points = [{ timeMs: last.timeMs, val: last.val }];
     const band = {};
+    const lowSteps = Math.min(y[0].length, Math.round(LOW_RISK_MIN / library.stepMin));
+    const lowCount = nearest.filter(r => {
+        let m = Infinity;
+        for (let s = 0; s < lowSteps; s++) m = Math.min(m, y[r][s]);
+        return last.val + m < LOW_RISK_MGDL;
+    }).length;
     for (let s = 0; s < y[0].length; s++) {
         const values = nearest.map((r, i) => ({ v: y[r][s], w: weights[i] })).sort((a, b) => a.v - b.v);
         const delta = values.reduce((a, e) => a + e.v * e.w, 0) / total;
@@ -628,6 +641,8 @@ export function analogForecast({ readings, treatments, library, clock, k = ANALO
         days: library.days,
         slope: recentSlope(rd, SLOPE_WINDOW_MIN * MIN),
         band,
+        // quantos dos vizinhos ficaram abaixo de LOW_RISK_MGDL nos LOW_RISK_MIN min seguintes, partindo de agora
+        lowRisk: { count: lowCount, of: nearest.length, min: lowSteps * library.stepMin, below: LOW_RISK_MGDL },
         points
     };
 }

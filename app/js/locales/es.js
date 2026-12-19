@@ -1749,6 +1749,8 @@ export default {
     'forecast.analog': 'Estimación por curvas parecidas',
     'live.analogNote': 'La estimación es lo que hizo la glucosa después de los {count} momentos de los últimos {days} días más parecidos a ahora: la curva de la última hora, la hora del día y la insulina registrada en las últimas 4 h. No usa ISF ni ratio de carbohidratos: su efecto ya está en lo que pasó después.',
     'live.analogBand': 'Franja: en {min} min, 8 de cada 10 de esos momentos quedaron de {lo} por debajo a {hi} por encima de la estimación.',
+    'live.lowRisk': 'Posibilidad de bajada: en {count} de los {of} momentos parecidos a ahora, la glucosa quedó por debajo de {below} en los {min} min siguientes.',
+    'live.lowRiskNote': 'Posibilidad de bajada: en {count} de los {of} momentos parecidos, la glucosa quedó por debajo de {below} en los {min} min siguientes; a partir de {show}, esto aparece debajo del gráfico. No es una alarma: en una prueba con 70 días de datos reales, apareció antes de 7 de cada 10 hipoglucemias (unos 25 min antes), pero también unas 5 veces al día sin hipoglucemia después, la mayoría con la glucosa entre 70 y 80. La alarma de glucosa baja sigue siendo por la lectura.',
     'live.habitNote': 'Todavía sin historial para las curvas parecidas, la estimación sigue lo que la glucosa suele hacer a esta hora en los últimos {days} días. No incluye la insulina ni los carbohidratos registrados.',
     'live.habitRecentNote': 'Todavía sin historial para las curvas parecidas, la estimación lleva la glucosa hacia la mediana de las últimas horas. Con más días de lecturas, pasa a usar el patrón de cada hora y después las curvas parecidas.',
     'live.forecastRange': '{source} — en {min} min: {value} (rango {lo}–{hi})',

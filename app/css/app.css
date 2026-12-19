@@ -203,6 +203,7 @@
     .badge.bad { color: var(--bad); background: var(--bad-soft); border-color: transparent; }
     .muted { color: var(--text-muted); }
     .hint { font-size: .75rem; color: var(--text-faint); line-height: 1.55; }
+    .hint.forecast-low { color: var(--warn); }
     .strong { font-weight: 700; }
 
     /* ---------- Botões ---------- */

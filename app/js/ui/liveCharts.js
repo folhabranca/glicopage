@@ -1,7 +1,7 @@
 // Gráficos do Tempo real: glicose das últimas 3, 6, 12 ou 24 h com a projeção e as marcas de bolus e
 // carboidratos, e a basal programada do dia. Cálculo em liveChart.js.
 import { RANGES, LIMITS } from '../config.js';
-import { basalByHour, devicePrediction, devicePredictionNear, habitForecast, analogForecast, forecastBand, situationSkill, QUIET_MS, STABLE_SLOPE, HABIT_BAND, HABIT_DAYS } from '../forecast.js';
+import { basalByHour, devicePrediction, devicePredictionNear, habitForecast, analogForecast, forecastBand, situationSkill, QUIET_MS, STABLE_SLOPE, HABIT_BAND, HABIT_DAYS, LOW_RISK_SHOW } from '../forecast.js';
 import { livePattern, liveSkill, liveLibrary } from './livePattern.js';
 import { fmtBg, unitLabel, dec, decAuto, plainNumber, toDisplay, isMmol } from '../units.js';
 import { $, local, setText, show, chartTheme } from '../dom.js';
@@ -313,6 +313,15 @@ export function renderForecast(last) {
     // Embaixo do gráfico, uma linha só (a fonte, o valor no fim da projeção e a faixa provável); como
     // a estimativa foi feita fica em "Como ler o gráfico", que vem recolhido
     const detail = $('forecast-detail');
+    // Chance de baixa (curvas parecidas): uma linha a mais, só com a glicose ainda acima do limite e com
+    // pelo menos 2 em cada 10 vizinhos abaixo dele nos 30 min seguintes. Não toca: o alarme é pela leitura.
+    const risk = !staleData && analog?.lowRisk;
+    const lowEl = $('forecast-low');
+    const showLow = !!risk && newest.val >= risk.below && risk.count >= LOW_RISK_SHOW * risk.of;
+    if (lowEl) {
+        lowEl.textContent = showLow ? t('live.lowRisk', { count: risk.count, of: risk.of, below: `${fmtBg(risk.below)} ${unitLabel()}`, min: risk.min }) : '';
+        lowEl.classList.toggle('hidden', !showLow);
+    }
     const setDetail = lines => {
         if (!detail) return;
         detail.textContent = lines.filter(Boolean).join(' ');
@@ -348,6 +357,7 @@ export function renderForecast(last) {
         const v = { lo: fmtBg(Math.abs(b.lo)), hi: fmtBg(b.hi), min: minutes, days: HABIT_DAYS, like };
         lines.push(analog ? t('live.analogBand', v) : !skill?.band ? t('live.bandNote', v) : like ? t('live.bandNoteLike', v) : t('live.bandNoteSkill', v));
     }
+    if (risk) lines.push(t('live.lowRiskNote', { count: risk.count, of: risk.of, show: Math.ceil(LOW_RISK_SHOW * risk.of), below: `${fmtBg(risk.below)} ${unitLabel()}`, min: risk.min }));
     if (skill) {
         const v = { days: HABIT_DAYS, e30: fmtBg(skill.mae[30]), e60: fmtBg(skill.mae[60]), unit: unitLabel(), count: skill.origins };
         lines.push(like ? t('live.habitSkillLike', v) : t('live.habitSkill', v));

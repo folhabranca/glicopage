@@ -1750,6 +1750,8 @@ export default {
     'forecast.analog': 'Estimativa pelas curvas parecidas',
     'live.analogNote': 'A estimativa é o que a glicose fez depois dos {count} momentos dos últimos {days} dias mais parecidos com agora: a curva da última hora, o horário e a insulina registrada nas últimas 4 h. Não usa ISF nem relação de carboidratos: o efeito deles já está no que aconteceu depois.',
     'live.analogBand': 'Faixa: em {min} min, 8 em cada 10 desses momentos ficaram de {lo} abaixo a {hi} acima da estimativa.',
+    'live.lowRisk': 'Chance de baixa: em {count} dos {of} momentos parecidos com agora, a glicose ficou abaixo de {below} nos {min} min seguintes.',
+    'live.lowRiskNote': 'Chance de baixa: em {count} dos {of} momentos parecidos, a glicose ficou abaixo de {below} nos {min} min seguintes; a partir de {show}, isso aparece embaixo do gráfico. Não é alarme: num teste com 70 dias de dados reais, apareceu antes de 7 em cada 10 hipos (cerca de 25 min antes), mas também umas 5 vezes por dia sem hipo depois, a maioria com a glicose entre 70 e 80. O alarme de glicose baixa continua sendo pela leitura.',
     'live.habitNote': 'Ainda sem histórico para as curvas parecidas, a estimativa segue o que a glicose costuma fazer neste horário nos últimos {days} dias. Não inclui a insulina nem os carboidratos registrados.',
     'live.habitRecentNote': 'Ainda sem histórico para as curvas parecidas, a estimativa puxa a glicose para a mediana das últimas horas. Com mais dias de leituras, passa a usar o padrão de cada horário e depois as curvas parecidas.',
     'live.forecastRange': '{source} — em {min} min: {value} (faixa {lo}–{hi})',

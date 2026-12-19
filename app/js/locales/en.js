@@ -1749,6 +1749,8 @@ export default {
     'forecast.analog': 'Estimate from similar curves',
     'live.analogNote': 'The estimate is what glucose did after the {count} moments of the last {days} days most similar to now: the curve of the last hour, the time of day, and the insulin logged in the last 4 h. It does not use ISF or carb ratio: their effect is already in what happened next.',
     'live.analogBand': 'Band: at {min} min, 8 out of 10 of those moments stayed from {lo} below to {hi} above the estimate.',
+    'live.lowRisk': 'Chance of a low: in {count} of the {of} moments similar to now, glucose went below {below} within the next {min} min.',
+    'live.lowRiskNote': 'Chance of a low: in {count} of the {of} similar moments, glucose went below {below} within the next {min} min; from {show} on, this shows below the chart. It is not an alarm: in a test with 70 days of real data, it showed before 7 out of 10 lows (about 25 min ahead), but also about 5 times a day with no low afterwards, mostly with glucose between 70 and 80. The low glucose alarm is still based on the reading.',
     'live.habitNote': 'Without enough history for similar curves yet, the estimate follows what glucose usually did at this time of day over the last {days} days. It does not include logged insulin or carbs.',
     'live.habitRecentNote': 'Without enough history for similar curves yet, the estimate pulls glucose toward the median of the last hours. With more days of readings, it uses the pattern of each time of day, and then similar curves.',
     'live.forecastRange': '{source} — in {min} min: {value} (range {lo}–{hi})',
