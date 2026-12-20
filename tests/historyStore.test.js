@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { planFetch, mergeReadings, packHistory, REFETCH_MS } from '../app/js/historyStore.js';
+import { planFetch, mergeReadings, packHistory, REFETCH_MS, FULL_EVERY_MS } from '../app/js/historyStore.js';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -7,10 +7,10 @@ const DAY = 24 * HOUR;
 const END = Date.parse('2026-12-19T12:00:00Z');
 const START = END - 30 * DAY;
 
-const stored = (from, to, every = 5 * MIN) => {
+const stored = (from, to, every = 5 * MIN, fullAt = to) => {
     const times = [], vals = [];
     for (let t = from; t <= to; t += every) { times.push(t); vals.push(100 + (t / MIN) % 50); }
-    return packHistory({ times, vals }, from, to);
+    return packHistory({ times, vals }, from, to, fullAt);
 };
 
 Deno.test('planFetch: sem nada guardado, formato antigo ou guardado velho demais, busca os 30 dias', () => {
@@ -22,11 +22,20 @@ Deno.test('planFetch: sem nada guardado, formato antigo ou guardado velho demais
     assert.equal(planFetch(stored(START, END + DAY), START, END).full, true);
 });
 
-Deno.test('planFetch: com o guardado de ontem, busca só das 12 h antes do fim dele para cá', () => {
-    const s = stored(START - DAY, END - DAY);
-    assert.deepEqual(planFetch(s, START, END), { full: false, from: END - DAY - REFETCH_MS });
+Deno.test('planFetch: com o guardado de hoje cedo, busca só das 12 h antes do fim dele para cá', () => {
+    const s = stored(START - 20 * HOUR, END - 20 * HOUR);
+    assert.deepEqual(planFetch(s, START, END), { full: false, from: END - 20 * HOUR - REFETCH_MS });
     // guardado de há 30 min: as últimas 12 h
     assert.deepEqual(planFetch(stored(START - 30 * MIN, END - 30 * MIN), START, END), { full: false, from: END - 30 * MIN - REFETCH_MS });
+});
+
+Deno.test('planFetch: a última busca inteira tem mais de um dia (ou falta), busca os 30 dias de novo', () => {
+    const fresh = stored(START - 30 * MIN, END - 30 * MIN, 5 * MIN, END - FULL_EVERY_MS + HOUR);
+    assert.equal(planFetch(fresh, START, END).full, false);
+    assert.equal(planFetch({ ...fresh, fullAt: END - FULL_EVERY_MS }, START, END).full, true);
+    const { fullAt: _, ...noFull } = fresh; // guardado antes desta regra
+    assert.equal(planFetch(noFull, START, END).full, true);
+    assert.equal(planFetch({ ...fresh, fullAt: END + HOUR }, START, END).full, true); // relógio mudou
 });
 
 Deno.test('mergeReadings: o trecho buscado de novo vem só das leituras novas; fora do período sai; sem repetidas', () => {
@@ -50,4 +59,5 @@ Deno.test('mergeReadings sem guardado e packHistory: só o que chegou, em format
     const p = packHistory(m, START, END);
     assert.ok(p.times instanceof Float64Array && p.vals instanceof Uint16Array);
     assert.equal(p.v, 1);
+    assert.equal(p.fullAt, END);
 });

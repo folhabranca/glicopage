@@ -10,6 +10,8 @@ import { replaceChart, glucoseAxis } from './charts.js';
 import { refreshColors } from '../palette.js';
 import { initI18n } from './i18nDom.js';
 import { t } from '../i18n.js';
+import { forgetHistory } from '../historyStore.js';
+import { announceChange } from '../changes.js';
 
 const MIN = 60 * 1000;
 const DAY = 24 * 60 * MIN;
@@ -287,6 +289,12 @@ async function deleteSelected() {
         }
     } finally {
         setBusy(false);
+    }
+    // As leituras guardadas neste navegador para o Tempo real (historyStore.js) ainda têm as apagadas:
+    // descarta e avisa as abas abertas do app, que buscam os 30 dias de novo
+    if (failed.length < targets.length) {
+        await forgetHistory();
+        announceChange(page.client.baseUrl, { entries: true });
     }
     // Confere no servidor: a resposta "OK" não garante que a leitura saiu
     status('clean-feedback', t('cleanup.checking'));

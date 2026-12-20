@@ -81,7 +81,7 @@ Com "Lembrar neste navegador":
 - a URL fica salva;
 - um **token de acesso** também fica salvo (`localStorage`), seja só de leitura ou com papel `careportal`: é revogável em *Admin Tools → Subjects* e vai só no header, trocado por um JWT;
 - um **API secret** vale só até fechar o navegador (`sessionStorage`): ele é a senha de administrador e vai na URL das requisições;
-- as **leituras dos últimos 30 dias** ficam guardadas para a previsão do Tempo real (IndexedDB `glc.history`, só a hora e o valor, ~350 KB com sensor de 1 a 2 min): ao abrir de novo, a página busca só das últimas 12 h para cá, em vez de baixar os 30 dias (~7,5 MB de JSON do Nightscout) a cada vez (`historyStore.js`). Conectar pelo formulário, conectar sem lembrar e excluir leituras pela limpeza apagam o guardado.
+- as **leituras dos últimos 30 dias** ficam guardadas para a previsão do Tempo real (IndexedDB `glc.history`, só a hora e o valor, ~350 KB com sensor de 1 a 2 min): ao abrir de novo, a página busca só das últimas 12 h para cá, em vez de baixar os 30 dias (~7,5 MB de JSON do Nightscout) a cada vez (`historyStore.js`). Uma vez por dia ela busca os 30 dias inteiros de novo: o Nightscout não guarda rastro de uma leitura apagada pela API v1 (a limpeza, outro programa ou outro aparelho), e assim ela sai da cópia de cada aparelho em até um dia. Conectar pelo formulário, conectar sem lembrar e excluir leituras pelo Careportal ou pela limpeza neste navegador apagam o guardado na hora, e as abas abertas do app buscam os 30 dias de novo.
 
 O botão **"Desconectar e esquecer este Nightscout"**, no painel de conexão, apaga URL, credencial e as leituras guardadas do navegador. Use em computadores compartilhados.
 

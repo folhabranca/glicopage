@@ -20,8 +20,27 @@ Deno.test('gravação nesta aba: avisa as páginas daqui e as outras abas do mes
     const seen = [];
     hub.on(e => seen.push(e));
     hub.changed();
-    assert.deepEqual(seen, [{ remote: false }]);
-    assert.deepEqual(channel.sent, [{ type: 'glicopage:data-changed', ns: 'https://ns.example.com' }]);
+    assert.deepEqual(seen, [{ remote: false, entries: false }]);
+    assert.deepEqual(channel.sent, [{ type: 'glicopage:data-changed', ns: 'https://ns.example.com', entries: false }]);
+    hub.changed({ entries: true });
+    assert.deepEqual(seen[1], { remote: false, entries: true });
+    assert.equal(channel.sent[1].entries, true);
+});
+
+Deno.test('limpeza: só avisa as abas, com as leituras mudadas; a aba que recebe repassa `entries`', () => {
+    const channel = fakeChannel();
+    const page = createChangeHub({ getClient: () => null, channel });
+    const seen = [];
+    page.on(e => seen.push(e));
+    page.announce('https://ns.example.com', { entries: true });
+    assert.deepEqual(seen, []); // a página de limpeza não tem as páginas do app
+    assert.deepEqual(channel.sent, [{ type: 'glicopage:data-changed', ns: 'https://ns.example.com', entries: true }]);
+    const other = fakeChannel();
+    const app = createChangeHub({ getClient: () => ({ baseUrl: 'https://ns.example.com' }), channel: other });
+    app.on(e => seen.push(e));
+    other.deliver(channel.sent[0]);
+    other.deliver({ type: 'glicopage:data-changed', ns: 'https://ns.example.com' }); // aviso de versão anterior
+    assert.deepEqual(seen, [{ remote: true, entries: true }, { remote: true, entries: false }]);
 });
 
 Deno.test('gravação noutra aba: só do mesmo Nightscout; esquece as respostas guardadas antes de avisar', () => {

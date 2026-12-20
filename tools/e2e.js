@@ -2203,16 +2203,24 @@ async function tests(page) {
         const cleared = selected() === 0;
         $('clean-next').click(); await wait(100); ${LOADED}
         first().querySelector('input').click(); await wait(50);
+        // leituras guardadas para o Tempo real e uma aba do app ouvindo: a limpeza descarta e avisa
+        const idb = (fn) => new Promise(res => { const r = indexedDB.open('glc.history', 1); r.onupgradeneeded = () => r.result.createObjectStore('readings');
+            r.onsuccess = () => { const db = r.result; const tx = db.transaction('readings', 'readwrite'); const q = fn(tx.objectStore('readings')); tx.oncomplete = () => { db.close(); res(q.result); }; }; r.onerror = () => res(-1); });
+        await idb(st => st.put({ v: 1 }, '${NS}'));
+        const heard = []; const bc = new BroadcastChannel('glicopage'); bc.onmessage = e => heard.push(e.data);
         window.confirm = () => true;
         $('clean-delete').click();
         for (let i = 0; i < 200 && !/apagada|falharam|permissão/.test($('clean-feedback').textContent); i++) await wait(100);
         await wait(100); ${LOADED}
-        return { found: true, before, after: count(), episodeReadings, rows, neighbors, picked, neighborsOff, cleared, feedback: $('clean-feedback').textContent };`);
+        const stored = await idb(st => st.count()); bc.close();
+        return { found: true, before, after: count(), episodeReadings, rows, neighbors, picked, neighborsOff, cleared, feedback: $('clean-feedback').textContent, stored, heard };`);
     const dels = (await (await fetch(`${NS}/__log`)).json()).slice(delBefore).filter(e => e.method === 'DELETE');
     check('limpeza: episódio com leituras e vizinhas; marcar o episódio seleciona só as abaixo do limite; trocar de dia limpa a seleção',
         cl.found && cl.picked === cl.episodeReadings && cl.rows === cl.episodeReadings + cl.neighbors && cl.neighborsOff && cl.cleared, JSON.stringify(cl));
     check('limpeza: apaga por _id só as selecionadas e recarrega o dia', cl.found && dels.length === cl.picked && dels.every(e => /^\/api\/v1\/entries\/[0-9a-f]{24}$/.test(e.path))
         && cl.after === cl.before - cl.picked && /✓ .* conferidas?/.test(cl.feedback), `${dels.length} DELETE · ${cl.before} → ${cl.after} · ${cl.feedback}`);
+    check('limpeza: descarta as leituras guardadas para o Tempo real e avisa as abas abertas do app',
+        cl.found && cl.stored === 0 && cl.heard.some(m => m.type === 'glicopage:data-changed' && m.entries === true && m.ns === NS), JSON.stringify({ stored: cl.stored, heard: cl.heard }));
     await sleep(500);
     let backup = null;
     for await (const f of Deno.readDir(downloads)) {

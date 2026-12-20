@@ -142,8 +142,9 @@ async function doConnect({ silent = false } = {}) {
         // gravou pelo app (Careportal): todas as páginas e as outras abas buscam de novo na hora
         const client = createClient({ baseUrl: url, credential, reachedBefore: silent, onWrite: ({ path } = {}) => {
             // leituras excluídas (limpeza): o histórico guardado ficou velho
-            if (/\/entries/.test(path || '')) forgetHistory();
-            dataChanged();
+            const entries = /\/entries/.test(path || '');
+            if (entries) forgetHistory();
+            dataChanged({ entries });
         } });
         const status = await client.getJson('/api/v1/status.json');
         const clock = await loadPatientClock(client);

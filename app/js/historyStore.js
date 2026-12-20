@@ -2,10 +2,12 @@
 // histórico inteiro a cada vez que a página abre. Com sensor de 1 a 2 min, 30 dias são ~22 mil
 // leituras: ~7,5 MB de JSON do Nightscout (16 campos por leitura), contra ~350 KB guardados aqui (só a
 // hora e o valor). Ao abrir, busca só das últimas 12 h para cá (o que chegou atrasado também entra) e
-// junta com o que estava guardado.
+// junta com o que estava guardado. Uma vez por dia busca os 30 dias inteiros de novo: uma leitura
+// apagada em outro aparelho (ou por outro programa) não deixa rastro no Nightscout, e só assim sai daqui.
 //  - Só com a conexão lembrada neste navegador; sem ela (computador compartilhado), nada fica salvo.
 //  - Um registro por Nightscout (o endereço); "Esquecer conexão" e conectar sem lembrar apagam todos.
-//  - Excluir leituras pelo app (limpeza) apaga o guardado: o próximo carregamento busca os 30 dias.
+//  - Excluir leituras por este navegador (Careportal ou limpeza) apaga o guardado: o próximo
+//    carregamento busca os 30 dias.
 // Os bolus e os carboidratos continuam vindo inteiros a cada carregamento: são poucos, e assim uma
 // exclusão feita no Nightscout aparece logo.
 
@@ -13,12 +15,14 @@ const DB_NAME = 'glc.history';
 const STORE = 'readings';
 const VERSION = 1;               // do formato guardado: outro número, busca tudo de novo
 export const REFETCH_MS = 12 * 60 * 60 * 1000;
+export const FULL_EVERY_MS = 24 * 60 * 60 * 1000;   // de quanto em quanto tempo busca tudo de novo
 
-// O que buscar: tudo (sem nada guardado, formato antigo ou guardado antes do início do período) ou
-// só das últimas 12 h do guardado para cá
+// O que buscar: tudo (sem nada guardado, formato antigo, guardado antes do início do período ou a
+// última busca inteira tem mais de um dia) ou só das últimas 12 h do guardado para cá
 export function planFetch(stored, start, end) {
     const usable = stored && stored.v === VERSION && stored.to > start && stored.to <= end && stored.from <= start + REFETCH_MS
-        && stored.times?.length === stored.vals?.length;
+        && stored.times?.length === stored.vals?.length
+        && stored.fullAt <= end && stored.fullAt > end - FULL_EVERY_MS;
     if (!usable) return { full: true, from: start };
     return { full: false, from: Math.max(start, stored.to - REFETCH_MS) };
 }
@@ -47,9 +51,9 @@ export function mergeReadings(stored, fresh, from, start) {
     return { times, vals };
 }
 
-// O formato guardado: tipado e compacto
-export function packHistory({ times, vals }, from, to) {
-    return { v: VERSION, from, to, times: Float64Array.from(times), vals: Uint16Array.from(vals) };
+// O formato guardado: tipado e compacto. `fullAt`: quando os 30 dias foram buscados inteiros.
+export function packHistory({ times, vals }, from, to, fullAt = to) {
+    return { v: VERSION, from, to, fullAt, times: Float64Array.from(times), vals: Uint16Array.from(vals) };
 }
 
 function openDb() {

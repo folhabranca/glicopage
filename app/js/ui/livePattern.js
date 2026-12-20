@@ -1,7 +1,8 @@
 // Histórico das estimativas do Tempo real sem o loop: as leituras e os bolus e carboidratos dos
 // últimos 30 dias (as curvas parecidas usam só os bolus; o hábito, os dois), buscados em segundo plano
 // e refeitos a cada 6 h. Com a conexão lembrada, as leituras ficam guardadas neste navegador
-// (historyStore.js) e cada carregamento busca só das últimas 12 h para cá; os bolus vêm inteiros.
+// (historyStore.js) e cada carregamento busca só das últimas 12 h para cá (uma vez por dia, os 30 dias
+// inteiros); os bolus vêm inteiros.
 //  - curvas parecidas (forecast.js, analogForecast): os momentos desses 30 dias e o que a glicose fez
 //    depois deles (analogLibrary);
 //  - pelo hábito (habitForecast), enquanto não há histórico para as curvas parecidas: o padrão do dia
@@ -13,6 +14,7 @@ import { normalizeEntries } from '../stats.js';
 import { timeOf, isoParam, isSmb } from '../treatment.js';
 import { dailyPattern, habitSkill, HABIT_DAYS, analogDoses, analogLibrary, ANALOG_DAYS } from '../forecast.js';
 import { onReset } from '../state.js';
+import { onDataChanged } from '../changes.js';
 import { local } from '../dom.js';
 import { planFetch, mergeReadings, packHistory, loadHistory, saveHistory } from '../historyStore.js';
 
@@ -82,7 +84,7 @@ async function load(client, clock, onReady) {
         const merged = mergeReadings(plan.full ? null : stored, fresh, plan.from, start);
         const readings = plan.full ? fresh : normalizeEntries(merged.times.map((date, i) => ({ date, sgv: merged.vals[i] })), clock);
         // com algum pedaço faltando, não guarda: o próximo carregamento tenta de novo
-        if (persist && !result.failed?.length && !result.truncated?.length) saveHistory(client.baseUrl, packHistory(merged, start, end));
+        if (persist && !result.failed?.length && !result.truncated?.length) saveHistory(client.baseUrl, packHistory(merged, start, end, plan.full ? end : stored.fullAt));
         const records = await doseRecords(client, start, end);
         if (loading !== client) return;
         // o hábito usa só os últimos 14 dias
@@ -104,4 +106,10 @@ async function load(client, clock, onReady) {
 onReset(() => {
     cache = null;
     loading = null;
+});
+
+// Leituras gravadas ou apagadas (Careportal, limpeza, outra aba): o histórico guardado já foi
+// descartado; a próxima estimativa busca os 30 dias de novo
+onDataChanged(({ entries }) => {
+    if (entries && cache) cache.at = 0;
 });
