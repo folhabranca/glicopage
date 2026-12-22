@@ -21,7 +21,7 @@ import { bodyMap, siteText } from './sites.js';
 import { cardStatus, MIN_SITE_DOSES } from '../dataCheck.js';
 import { setNeeds, markInsufficient, lackingText } from './dataCheckCard.js';
 
-const MEAL_NAMES = { breakfast: K('meals.breakfast'), lunch: K('meals.lunch'), snack: K('meals.snack'), dinner: K('meals.dinner'), late: K('meals.late') };
+const MEAL_NAMES = { breakfast: K('meals.breakfast'), morningSnack: K('meals.morningSnack'), lunch: K('meals.lunch'), snack: K('meals.snack'), dinner: K('meals.dinner'), supper: K('meals.supper'), late: K('meals.late') };
 const PART_NAMES = { night: K('corrections.night'), morning: K('corrections.morning'), afternoon: K('corrections.afternoon'), evening: K('corrections.evening') };
 const dash = '—';
 const bg = v => (v === null || !isFinite(v) ? dash : fmtBg(v));
@@ -104,13 +104,14 @@ function renderMeals(ctx) {
             h('td', { className: `num ${g.lowPct >= 15 ? 'tone-bad' : ''}` }, pct(g.lowPct))))
     ));
     const theme = chartTheme();
-    const colors = [theme.accent, theme.series2, theme.warn, theme.bad, theme.label];
+    // uma cor fixa por grupo: o mesmo grupo tem a mesma cor em qualquer período
+    const colors = { breakfast: theme.accent, morningSnack: theme.ok, lunch: theme.series2, snack: theme.warn, dinner: theme.bad, supper: theme.label, late: theme.faint };
     replaceChart('meals', $('meals-chart'), {
         type: 'line',
         data: {
-            datasets: r.groups.map((g, i) => ({
+            datasets: r.groups.map(g => ({
                 label: t(MEAL_NAMES[g.key]), data: g.curve.map(c => ({ x: c.min, y: c.delta === null ? null : isMmol() ? toDisplay(c.delta) : c.delta })),
-                borderColor: colors[i % colors.length], backgroundColor: colors[i % colors.length], borderWidth: 2, pointRadius: 0, tension: 0.3, spanGaps: false
+                borderColor: colors[g.key], backgroundColor: colors[g.key], borderWidth: 2, pointRadius: 0, tension: 0.3, spanGaps: false
             }))
         },
         options: {

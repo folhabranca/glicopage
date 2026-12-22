@@ -42,8 +42,40 @@ Deno.test('refeições: registros a até 30 min viram uma; menos de 10 g fica de
     const meals = findMeals(tr, { clock });
     assert.deepEqual(meals.map(m => [m.carbs, m.bolus, m.group]), [[60, 6, 'lunch'], [50, 0, 'dinner']]);
     assert.equal(mealGroupOf(7), 'breakfast');
+    assert.equal(mealGroupOf(10), 'morningSnack');
+    assert.equal(mealGroupOf(10, new Set()), 'breakfast'); // sem café antes, é o café
+    assert.equal(mealGroupOf(16, new Set(['breakfast'])), 'lunch');
+    assert.equal(mealGroupOf(16, new Set(['lunch'])), 'snack');
     assert.equal(mealGroupOf(2), 'late');
     assert.equal(mealGroupOf(23), 'late');
+    assert.equal(mealGroupOf(22), 'supper');
+    assert.equal(mealGroupOf(22, new Set(['lunch'])), 'dinner');
+});
+
+Deno.test('refeições: lanche só depois da refeição principal do mesmo dia; sem ela, a janela da principal se estende', () => {
+    const tr = [
+        // dia 0: café às 7h, lanche às 10h; sem almoço, a refeição das 16h é o almoço e a das 17h30, o lanche
+        { carbs: 30, created_at: iso(at(0, 7)) },
+        { carbs: 15, created_at: iso(at(0, 10)) },
+        { carbs: 50, created_at: iso(at(0, 16)) },
+        { carbs: 20, created_at: iso(at(0, 17, 30)) },
+        // dia 1: sem café, a das 10h é o café; almoço às 12h e lanche às 15h30
+        { carbs: 40, created_at: iso(at(1, 10)) },
+        { carbs: 60, created_at: iso(at(1, 12)) },
+        { carbs: 15, created_at: iso(at(1, 15, 30)) },
+        // dia 2: o café de ontem não conta; menos de 10 g não é café
+        { carbs: 5, created_at: iso(at(2, 7)) },
+        { carbs: 25, created_at: iso(at(2, 9, 30)) },
+        // dia 2: sem jantar, a das 22h é o jantar; dia 3: jantar às 19h, ceia às 22h, madrugada às 23h30
+        { carbs: 45, created_at: iso(at(2, 22)) },
+        { carbs: 50, created_at: iso(at(3, 19)) },
+        { carbs: 15, created_at: iso(at(3, 22)) },
+        { carbs: 15, created_at: iso(at(3, 23, 30)) }
+    ];
+    assert.deepEqual(findMeals(tr, { clock }).map(m => m.group),
+        ['breakfast', 'morningSnack', 'lunch', 'snack', 'breakfast', 'lunch', 'snack', 'breakfast', 'dinner', 'dinner', 'supper', 'late']);
+    // o período começa no meio do dia: o café das 7h, de fora do período, ainda faz do das 10h um lanche
+    assert.deepEqual(findMeals(tr, { clock, startMs: at(0, 9), endMs: at(0, 11) }).map(m => m.group), ['morningSnack']);
 });
 
 Deno.test('refeições: antes, pico, hora do pico, 2 h e 4 h; a próxima refeição corta a janela', () => {

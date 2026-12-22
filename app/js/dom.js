@@ -56,7 +56,8 @@ export function chartTheme() {
         surface: css('surface'),
         series2: css('series-2'),
         warn: css('warn'),
-        bad: css('bad')
+        bad: css('bad'),
+        ok: css('ok')
     };
 }
 

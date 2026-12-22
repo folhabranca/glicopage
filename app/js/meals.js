@@ -14,15 +14,24 @@ const PEAK_MS = 3 * 60 * MIN;
 const BOLUS_BEFORE_MS = 30 * MIN; // bolus da refeição: de 30 min antes a 30 min depois
 const BOLUS_AFTER_MS = 30 * MIN;
 
-// Grupos pela hora de início da refeição (fuso do paciente)
+// Grupos pela hora de início da refeição (fuso do paciente). Um lanche ou a ceia (`after`) só existe
+// depois da refeição principal do mesmo dia: sem café da manhã antes, uma refeição às 10h é o café
+// (atrasado); sem almoço, uma às 16h é o almoço; sem jantar, uma às 22h é o jantar.
 export const MEAL_GROUPS = [
-    { key: 'breakfast', from: 5, to: 11 },
-    { key: 'lunch', from: 11, to: 16 },
-    { key: 'snack', from: 16, to: 18 },
-    { key: 'dinner', from: 18, to: 23 },
+    { key: 'breakfast', from: 5, to: 9 },
+    { key: 'morningSnack', from: 9, to: 11, after: 'breakfast' },
+    { key: 'lunch', from: 11, to: 15 },
+    { key: 'snack', from: 15, to: 18, after: 'lunch' },
+    { key: 'dinner', from: 18, to: 21 },
+    { key: 'supper', from: 21, to: 23, after: 'dinner' },
     { key: 'late', from: 23, to: 5 }
 ];
-export const mealGroupOf = hour => MEAL_GROUPS.find(g => (g.from < g.to ? hour >= g.from && hour < g.to : hour >= g.from || hour < g.to)).key;
+// O grupo pela hora; `seen`: os grupos das refeições anteriores do mesmo dia (sem ele, como se a
+// refeição principal tivesse vindo)
+export function mealGroupOf(hour, seen = null) {
+    const g = MEAL_GROUPS.find(g => (g.from < g.to ? hour >= g.from && hour < g.to : hour >= g.from || hour < g.to));
+    return g.after && seen && !seen.has(g.after) ? g.after : g.key;
+}
 
 // Refeições do período: [{ at, carbs, bolus, hour, group }]
 export function findMeals(treatments, { startMs = -Infinity, endMs = Infinity, clock }) {
@@ -40,13 +49,23 @@ export function findMeals(treatments, { startMs = -Infinity, endMs = Infinity, c
             meals.push({ at: c.at, lastAt: c.at, carbs: c.carbs });
         }
     }
+    // o grupo olha as refeições anteriores do mesmo dia, também as de antes do início do período
+    const seen = new Map(); // dia → grupos já vistos
     return meals
-        .filter(m => m.carbs >= MIN_MEAL_CARBS && m.at >= startMs && m.at <= endMs)
+        .filter(m => m.carbs >= MIN_MEAL_CARBS)
+        .map(m => {
+            const hour = clock.parts(m.at).hour;
+            const day = clock.dayKey(m.at);
+            if (!seen.has(day)) seen.set(day, new Set());
+            const group = mealGroupOf(hour, seen.get(day));
+            seen.get(day).add(group);
+            return { ...m, hour, group };
+        })
+        .filter(m => m.at >= startMs && m.at <= endMs)
         .map(m => {
             const bolus = items.filter(x => x.insulin > 0 && x.at >= m.at - BOLUS_BEFORE_MS && x.at <= m.lastAt + BOLUS_AFTER_MS)
                 .reduce((sum, x) => sum + x.insulin, 0);
-            const hour = clock.parts(m.at).hour;
-            return { at: m.at, carbs: Math.round(m.carbs), bolus: Math.round(bolus * 100) / 100, hour, group: mealGroupOf(hour) };
+            return { at: m.at, carbs: Math.round(m.carbs), bolus: Math.round(bolus * 100) / 100, hour: m.hour, group: m.group };
         });
 }
 

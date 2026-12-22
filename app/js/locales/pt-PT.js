@@ -314,7 +314,7 @@ export default {
     // relatórios de ajuste (compareCard.js, adjustCards.js)
     'ui.compare.verde-melhorou-vermelho-piorou': 'Verde: melhorou; vermelho: piorou; cinzento: igual ou só informativo (média, GMI, uso do sensor, insulina e hidratos de carbono não têm um lado melhor). Os dois períodos usam as mesmas faixas do perfil de metas.',
     'ui.meals.glicose-antes-pico-e': 'Glicose antes, o pico e 2 h depois de cada refeição registada (10 g de hidratos de carbono ou mais), pela hora do dia.',
-    'ui.meals.subida-pico-menos-a': 'Subida: o pico nas 3 h seguintes menos a glicose de antes (mediana). Registos a até 30 min um do outro contam como uma refeição; o bolus é o de 30 min antes a 30 min depois. Uma refeição seguinte corta a janela. Descreve o que aconteceu: não sugere doses.',
+    'ui.meals.subida-pico-menos-a': 'Subida: o pico nas 3 h seguintes menos a glicose de antes (mediana). Registos a até 30 min um do outro contam como uma refeição; o bolus é o de 30 min antes a 30 min depois. Uma refeição seguinte corta a janela. Lanche e ceia só depois do pequeno-almoço, do almoço ou do jantar do mesmo dia: sem eles, a refeição conta como pequeno-almoço (até às 11h), almoço (até às 18h) ou jantar (até às 23h). Descreve o que aconteceu: não sugere doses.',
     'ui.overnight.linha-a-mediana-das': 'Linha: a mediana das noites; faixa: metade das noites (quartis 25 a 75). Subida ou descida de {d30} {u1} ou mais entre as 00:00 e as 06:00 conta como "subiu" ou "desceu". Com loop, as basais temporárias também mexem na glicose. Leve à equipa de saúde: não sugere doses.',
     'ui.overnight.so-as-noites-sem': 'Só as noites sem comida nem bolus nas 3 h antes da análise, que começa 3 h depois do jantar (nunca antes das 00:00) e vai até às 06:00: o que muda na glicose vem da basal e do fígado.',
     'ui.corrections.so-entram-bolus-com': 'Só entram bolus com a glicose em {bg150} {u1} ou mais, sem hidratos de carbono de 1 h antes a 4 h depois, sem outro bolus 3 h antes ou depois e sem a glicose subir {d20} {u2} ou mais nas 2 h seguintes (sinal de refeição sem registo). Em 3 h a insulina ainda não terminou de agir: a descida é dividida pela parte da dose que já agiu, pela curva da insulina ativa. Exercício, stress e o loop também mexem na glicose: são poucos casos, use como sinal para conversar com a equipa, não como regra.',
@@ -327,7 +327,7 @@ export default {
     'meals.noReadings': { one: '{count} refeição registada, mas sem leituras suficientes à volta dela.', other: '{count} refeições registadas, mas sem leituras suficientes à volta delas.' },
     'meals.none': 'Nenhuma refeição com 10 g de hidratos de carbono ou mais registada no período.',
     'meals.carbs': 'HC (média)',
-    'meals.breakfast': 'Pequeno-almoço (05–11h)',
+    'meals.breakfast': 'Pequeno-almoço (05–09h)',
     'overnight.noneClean': { one: '{count} noite no período, mas não limpa: com comida ou bolus depois das 00:00, ou sem o sensor a cobrir a madrugada.', other: '{count} noites no período, mas nenhuma limpa: todas com comida ou bolus depois das 00:00, ou sem o sensor a cobrir a madrugada.' },
     'overnight.rises': 'Nas noites sem comida nem bolus, a glicose sobe {v} por hora na madrugada (mediana): sinal de que a basal da madrugada pode estar baixa. Leve à equipa de saúde.',
     'overnight.falls': 'Nas noites sem comida nem bolus, a glicose desce {v} por hora na madrugada (mediana): sinal de que a basal da madrugada pode estar alta, com risco de hipoglicemia. Leve à equipa de saúde.',

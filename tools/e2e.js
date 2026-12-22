@@ -772,7 +772,7 @@ async function tests(page) {
     check('relatório: registros do período, comparação e os cartões de refeições, madrugada, correções e locais, cada um dizendo de que depende',
         /^Métricas que melhoraram: \d+ · que pioraram: \d+\.$/.test(adjust.status) && /comparado com/.test(adjust.subtitle)
         && adjust.compare.includes('Tempo no alvo') && adjust.compare.includes('Insulina por dia') && adjust.trends.every(v => ['melhorou', 'piorou', 'igual', 'mudou'].includes(v))
-        && adjust.meals.includes('Café da manhã (05–11h)') && adjust.meals.includes('Almoço (11–16h)') && adjust.mealsChart
+        && adjust.meals.includes('Café da manhã (05–09h)') && adjust.meals.includes('Almoço (11–15h)') && adjust.mealsChart
         && /Noites usadas/.test(adjust.overnight) && /Ver cada madrugada e o motivo/.test(adjust.overnight) && adjust.overnightChart
         && /Fora: \d+ com comida perto/.test(adjust.corrections) && /Nenhuma dose com o local registrado/.test(adjust.sites)
         && JSON.stringify(adjust.data) === JSON.stringify([['Leituras do sensor', 'suficiente'], ['Carboidratos', 'suficiente'], ['Bolus', 'suficiente'], ['Basal', 'suficiente'],
