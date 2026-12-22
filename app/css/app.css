@@ -791,7 +791,8 @@
         .heat { height: 18px; font-size: 7px; }
         .heatmap__day, .heatmap__hour { font-size: 7px; }
         .heatmap__body { gap: 2px; }
-        .table td, .table th, .custom-table td, .custom-table th { padding: 3px 6px; }
+        /* 2 px: com 3 px, a tabela de 24 horas não cabia embaixo do mapa de calor e sobrava uma página */
+        .table td, .table th, .custom-table td, .custom-table th { padding: 2px 6px; }
         .custom-table tr, .custom-stat, .custom-chart { break-inside: avoid; }
         .custom-report-header { break-after: avoid; }
         .print-excluded { display: none !important; }
