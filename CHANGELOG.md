@@ -4,14 +4,20 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
-## Próxima versão
+## 0.016 — 22/12/2026
+
+O Tempo real abre bem mais rápido, já com a última tela; avisa em texto quando os momentos parecidos indicam chance de baixa; e o relatório separa lanches e ceia das refeições principais.
 
 ### Tempo real
 
 - **Tempo real abre já com dados:** com a conexão lembrada, a página mostra na hora a última tela (glicose, gráfico, insulina e carboidratos ativos, loop), marcada como antiga e "Atualizando…", e troca pelos dados de agora quando o Nightscout responde. Os alarmes não usam essa foto; mais velha que 12 h, ela não aparece.
-- **Refeições com lanches e ceia:** o cartão de resposta às refeições agora separa café da manhã (05–09h), lanche da manhã (09–11h), almoço (11–15h), lanche da tarde (15–18h), jantar (18–21h), ceia (21–23h) e madrugada (23–05h). Lanche e ceia só contam depois da refeição principal do mesmo dia: sem café, almoço ou jantar antes, a refeição entra no café (até 11h), no almoço (até 18h) ou no jantar (até 23h).
 - **Tempo real abre mais rápido:** a previsão pelas curvas parecidas baixava os 30 dias de leituras a cada vez que a página abria (num Nightscout real, ~22 mil leituras e ~7,5 MB, em 16 pedidos). Com a conexão lembrada, as leituras agora ficam guardadas neste navegador (só a hora e o valor, ~350 KB) e cada abertura busca só as últimas 12 h. Uma vez por dia cada aparelho busca os 30 dias inteiros de novo, para que leituras apagadas em outro aparelho saiam da previsão em até um dia. Desconectar, conectar sem lembrar e excluir leituras pela limpeza apagam o que estava guardado neste navegador, e as abas abertas do app refazem a previsão sem as leituras apagadas.
 - **Chance de baixa, em texto:** sem o loop, quando em pelo menos 8 dos 40 momentos parecidos com agora a glicose ficou abaixo de 70 mg/dL nos 30 min seguintes, aparece uma linha em amarelo embaixo do gráfico dizendo quantos foram. Não toca: o alarme de glicose baixa continua pela leitura. Num teste com 70 dias de dados reais, ela apareceu antes de 7 em cada 10 hipos (cerca de 25 min antes), mas também umas 5 vezes por dia sem hipo depois; avisos pela tendência, como os das bombas, pegaram mais hipos com três vezes mais avisos sem hipo. "Como ler o gráfico" mostra a conta de agora.
+
+### Relatório
+
+- **Refeições com lanches e ceia:** o cartão de resposta às refeições agora separa café da manhã (05–09h), lanche da manhã (09–11h), almoço (11–15h), lanche da tarde (15–18h), jantar (18–21h), ceia (21–23h) e madrugada (23–05h). Lanche e ceia só contam depois da refeição principal do mesmo dia: sem café, almoço ou jantar antes, a refeição entra no café (até 11h), no almoço (até 18h) ou no jantar (até 23h).
+- **Impressão de volta a 13 páginas:** o cartão "Estatísticas por hora" não cabia embaixo do mapa de calor por poucos milímetros e pulava de página, deixando uma quase vazia. Na impressão, as tabelas ficaram um pouco mais compactas.
 
 ## 0.015 — 13/12/2026
 
