@@ -5,7 +5,7 @@ import { normalizeEntries, dedupeReadings } from '../stats.js';
 import { activeProfile } from '../forecast.js';
 import { fmtBg, fmtDelta, unitLabel, dec, plainNumber, isMmol, MGDL_PER_MMOL } from '../units.js';
 import { isoParam } from '../treatment.js';
-import { $, h, setText, setClass, show } from '../dom.js';
+import { $, h, setText, setClass, show, local } from '../dom.js';
 import { state, onRedraw, onReset, sequencer } from '../state.js';
 import { replaceChart } from './charts.js';
 import { todaySummary, ago, readingFreshness, insulinOnBoard, carbsOnBoard, sensorCarbsOnBoard, glucoseToday, elapsed } from '../today.js';
@@ -22,6 +22,8 @@ import { computeTrend, trendChange } from '../trend.js';
 import { paintGlance, clearGlance, initTabGlance } from './tabGlance.js';
 import { t, K } from '../i18n.js';
 import { onDataChanged } from '../changes.js';
+import { saveScreen } from '../historyStore.js';
+import { packScreen } from '../screenSnapshot.js';
 
 // Seta de tendência: [símbolo, texto, tom]. Calculada pela página com as leituras mais recentes
 // (trend.js); sem leituras suficientes, a que o uploader manda em `direction`.
@@ -41,7 +43,8 @@ const NO_DIRECTION = ['·', K('trend.none'), 'tone-muted'];
 const fmtRate = mgdl => `${mgdl >= 0 ? '+' : '−'}${dec(Math.abs(isMmol() ? mgdl / MGDL_PER_MMOL : mgdl), isMmol() ? 2 : 1)} ${unitLabel()}`;
 
 // Último conjunto de dados para redesenhar gráficos (tema/unidade)
-const last = { entries: null, direction: null, iob: null, cob: null, profile: null, deviceStatus: null, treatments: null, history: null };
+// `preview`: o que está na tela é a foto guardada da última vez (screenSnapshot.js), até a busca chegar
+const last = { entries: null, direction: null, iob: null, cob: null, profile: null, deviceStatus: null, treatments: null, history: null, preview: false };
 
 // "Detalhes" do painel: o que o servidor informou, na cor do estado
 function fact(id, text, tone = '') {
@@ -150,6 +153,8 @@ export async function runDiagnosis() {
     lastResults = results;
     lastFullAt = Date.now();
     catchingUpUntil = 0;
+    last.preview = false;
+    document.body.classList.remove('live-snapshot');
     try {
         renderStatus(results);
     } catch (err) {
@@ -158,6 +163,39 @@ export async function runDiagnosis() {
     } finally {
         scheduleRefresh();
     }
+    keepScreen(false);
+}
+
+// Foto da tela para a próxima abertura (screenSnapshot.js): no máximo uma por minuto, e sempre ao
+// esconder a página (o navegador pode descartá-la depois). Só com a conexão lembrada.
+const SCREEN_EVERY_MS = 60 * 1000;
+let screenSavedAt = 0;
+function keepScreen(now) {
+    const c = state.client;
+    if (!c || !lastResults || local.get('glc.url') !== c.baseUrl) return;
+    if (!now && Date.now() - screenSavedAt < SCREEN_EVERY_MS) return;
+    const snap = packScreen(lastResults, lastFullAt);
+    if (!snap) return;
+    screenSavedAt = Date.now();
+    saveScreen(c.baseUrl, snap);
+}
+
+// Abertura com a conexão lembrada: desenha a foto guardada enquanto a busca não chega. Sem alarmes,
+// sem diagnóstico e sem o título da aba; a glicose aparece como antiga ("Glicose às HH:MM",
+// "Atualizando…") e o gráfico sem projeção. A busca de verdade (runDiagnosis) desenha por cima.
+export function paintSnapshot(results) {
+    if (lastResults || !results) return false;
+    last.preview = true;
+    try {
+        renderStatus(results, { preview: true });
+    } catch (err) {
+        console.warn('Tempo real: foto guardada não desenhada', err);
+        return false;
+    }
+    // a faixa de "Loop parado" contaria o tempo desde a foto como se o loop tivesse parado
+    show('loop-alert', false);
+    document.body.classList.add('live-snapshot');
+    return true;
 }
 
 // Trocas de sensor, cânula e bateria dos últimos 30 dias (a mais recente de cada evento), para o
@@ -248,10 +286,11 @@ function paintNow() {
     if (!readings?.length) return;
     const cur = readings[readings.length - 1];
     const prev = readings[readings.length - 2];
-    paintGlance(readings, last.direction); // título e ícone da aba
+    if (!last.preview) paintGlance(readings, last.direction); // título e ícone da aba
     const ageMin = (Date.now() - cur.timeMs) / 60000;
     const real = readingFreshness(ageMin, { staleMinutes: LIMITS.staleMinutes, hideMinutes: LIMITS.hideReadingMinutes });
-    const catchingUp = real !== 'fresh' && Date.now() < catchingUpUntil;
+    // a foto guardada nunca vale como agora, mesmo com a leitura de poucos minutos
+    const catchingUp = last.preview || (real !== 'fresh' && Date.now() < catchingUpUntil);
     const fresh = catchingUp ? 'old' : real;
     const at = state.clock.timeLabel(cur.timeMs);
     const zone = classify(cur.val);
@@ -306,6 +345,7 @@ export function initLive() {
         if (document.hidden) {
             clearTimeout(refreshTimer);
             refreshTimer = null;
+            keepScreen(true);
         } else if (state.client && state.connected) {
             if (Date.now() - lastFullAt > CATCH_UP_MS) {
                 catchingUpUntil = Date.now() + CATCH_UP_MS;
@@ -323,13 +363,14 @@ export function initLive() {
 }
 
 // Desenha a aba a partir das respostas (também usado ao trocar unidade/tema)
-function renderStatus([status, auth, entries, db, devices, props, profile, treatments, changes, dayEntries, cobEntries]) {
+function renderStatus([status, auth, entries, db, devices, props, profile, treatments, changes, dayEntries, cobEntries], { preview = false } = {}) {
     const lines = [];
     setText('server-version', '--');
 
     // O servidor respondeu? O status fica guardado por 10 min: leituras e propriedades, buscadas a
     // cada vez, também dizem se ele caiu
     const down = !status.ok ? status : !entries.ok && !props.ok ? entries : null;
+    if (down && preview) return;
     if (down) {
         // sem internet ou o Nightscout parou de responder: a mensagem já diz tudo
         const network = down.error?.network === 'offline' || down.error?.network === 'lost';
@@ -344,8 +385,11 @@ function renderStatus([status, auth, entries, db, devices, props, profile, treat
     state.serverSettings = settings;
     setText('server-version', status.value.version ? `v${status.value.version}` : t('status.unknownVersion'));
 
-    // Credencial: aparece na linha do endereço; só leitura é o recomendado, sem aviso
-    if (auth.ok) {
+    // Credencial: aparece na linha do endereço; só leitura é o recomendado, sem aviso. Na foto
+    // guardada, nada: o painel espera a resposta de agora
+    if (preview) {
+        // nada
+    } else if (auth.ok) {
         const message = auth.value.message || {};
         if (message.canRead && message.canWrite) {
             setText('conn-kind', state.client.authMode === 'secret' ? t('status.kindSecret') : t('status.kindReadWrite'));
@@ -359,7 +403,7 @@ function renderStatus([status, auth, entries, db, devices, props, profile, treat
         setText('conn-kind', t('status.kindUnchecked'));
         lines.push(note('bad', t('status.authUnchecked')));
     }
-    if (state.client.secretInUrl) {
+    if (!preview && state.client.secretInUrl) {
         lines.push(note('warn', t('status.secretInUrl')));
     }
 
@@ -385,9 +429,11 @@ function renderStatus([status, auth, entries, db, devices, props, profile, treat
     }
     if (!last.entries) setText('forecast-note', t('status.nothingToProject'));
 
-    // Banco de dados
+    // Banco de dados (na foto guardada, só com a resposta de agora)
     const space = db.ok ? dbSpace(db.value?.dbsize) : null;
-    if (!space) {
+    if (preview) {
+        // nada
+    } else if (!space) {
         fact('fact-db', db.ok ? t('curve.unknown') : t('status.noPermission'), 'tone-muted');
         if (!db.ok) lines.push(note('warn', t('status.dbUnknown')));
     } else {
@@ -486,7 +532,7 @@ function renderStatus([status, auth, entries, db, devices, props, profile, treat
         setText('today-last-carbs', day.lastCarbs ? t('today.lastCarbs', { grams: plainNumber(day.lastCarbs.carbs), when: when(day.lastCarbs.at) }) : t('today.none24h'));
     }
 
-    renderDiagnosis(lines);
+    if (!preview) renderDiagnosis(lines);
     renderForecast(last);
 }
 
@@ -511,7 +557,8 @@ onReset(() => {
     setClass('bg-ring', 'sgv-ring');
     setClass('bg-age', 'badge');
     show('bg-last', false);
-    Object.assign(last, { entries: null, direction: null, iob: null, cob: null, profile: null, deviceStatus: null, treatments: null, history: null });
+    Object.assign(last, { entries: null, direction: null, iob: null, cob: null, profile: null, deviceStatus: null, treatments: null, history: null, preview: false });
+    document.body.classList.remove('live-snapshot');
     replaceChart('forecast', null);
     replaceChart('basal', null);
     replaceChart('liveInsulin', null);

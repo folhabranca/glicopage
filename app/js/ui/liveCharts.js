@@ -201,7 +201,8 @@ export function renderForecast(last) {
     const time = ms => state.clock.timeLabel(ms); // fuso do paciente, como o relatório
     // Leitura mais nova antiga (sensor ou celular parado): sem projeção. Ela partiria de um valor
     // velho e cobriria um horário que já passou, como se fosse o que vem pela frente
-    const staleData = Date.now() - newest.timeMs > LIMITS.staleMinutes * 60 * 1000;
+    // A foto guardada da última vez (last.preview, screenSnapshot.js) também: ainda não é o agora
+    const staleData = last.preview || Date.now() - newest.timeMs > LIMITS.staleMinutes * 60 * 1000;
     const future = staleData ? [] : forecast.points.filter(p => p.timeMs > newest.timeMs);
     const point = p => ({ x: p.timeMs, y: toDisplay(p.val) });
     const real = history.map(point);

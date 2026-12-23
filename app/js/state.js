@@ -16,6 +16,7 @@ export const state = {
     lastProfiles: null,    // perfis do Nightscout (profile.json)
     lastCorrections: null, // sensibilidade observada no cartão Correções: { observed, count }
     serverSettings: null,  // settings de /api/v1/status.json
+    previewUrl: null,      // Nightscout da foto guardada da tela, enquanto conecta (screenSnapshot.js)
     clock: localClock,     // fuso do paciente (perfil do Nightscout) — clock.js
     profileId: 'adult',    // perfil de metas (profiles.js), salvo por Nightscout
     unitsPref: 'auto'      // 'auto' | 'mg/dL' | 'mmol/L'
@@ -57,6 +58,7 @@ export function resetSession() {
     state.lastProfiles = null;
     state.lastCorrections = null;
     state.serverSettings = null;
+    state.previewUrl = null;
     state.clock = localClock;
     for (const fn of resetters) {
         try {

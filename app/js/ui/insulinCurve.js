@@ -7,6 +7,9 @@ import { state, redrawAll } from '../state.js';
 import { t } from '../i18n.js';
 import { plainNumber } from '../units.js';
 
+// O Nightscout das escolhas: o conectado ou, enquanto a foto guardada da tela aparece (abertura com a
+// conexão lembrada), o que está conectando
+const baseUrl = () => state.client?.baseUrl ?? state.previewUrl ?? null;
 const storageKey = baseUrl => `glc.insulin:${baseUrl}`;
 const cobKey = baseUrl => `glc.cob:${baseUrl}`;
 const peakKey = (baseUrl, curve) => `glc.peak:${baseUrl}:${curve}`;
@@ -17,14 +20,14 @@ const cobListeners = new Set();
 // muda o número, nenhuma é mais certa, e quem avalia é a pessoa. Sem escolha, a página não mostra
 // insulina ativa calculada por ela (só a que o loop envia).
 export function insulinCurve() {
-    const saved = state.client ? local.get(storageKey(state.client.baseUrl)) : null;
+    const saved = baseUrl() ? local.get(storageKey(baseUrl())) : null;
     return CURVES[saved] ? saved : null;
 }
 
 // Pico da ação escolhido para a curva atual (min), ou null: vale o padrão da curva
 function insulinPeak(curve = insulinCurve()) {
-    if (!state.client || !curve || !CURVES[curve]?.peak) return null;
-    const saved = Number(local.get(peakKey(state.client.baseUrl, curve)));
+    if (!baseUrl() || !curve || !CURVES[curve]?.peak) return null;
+    const saved = Number(local.get(peakKey(baseUrl(), curve)));
     return saved >= PEAK_RANGE.min && saved <= PEAK_RANGE.max ? saved : null;
 }
 
@@ -37,7 +40,7 @@ export function curveOptions() {
 // 'time' (como o Nightscout), 'sensor' (como o AAPS) ou null: ainda não escolhido (sem padrão,
 // como a curva da insulina)
 export function cobMode() {
-    const saved = state.client ? local.get(cobKey(state.client.baseUrl)) : null;
+    const saved = baseUrl() ? local.get(cobKey(baseUrl())) : null;
     return COB_MODES.includes(saved) ? saved : null;
 }
 

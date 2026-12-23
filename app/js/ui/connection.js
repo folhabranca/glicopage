@@ -7,13 +7,14 @@ import { stopMonitor, resumeMonitor } from './monitor.js';
 import { loadProfileFor, forgetProfile } from './profile.js';
 import { forgetInsulinCurve } from './insulinCurve.js';
 import { applyUnits, selectTab, currentTab } from './settings.js';
-import { runDiagnosis } from './status.js';
+import { runDiagnosis, paintSnapshot } from './status.js';
 import { setConnStatus } from './connStatus.js';
 import { initMenu, closeMenus } from './menu.js';
 import { showNotice, hideNotice } from './notice.js';
 import { t } from '../i18n.js';
 import { dataChanged } from '../changes.js';
-import { forgetHistory } from '../historyStore.js';
+import { forgetHistory, loadScreen } from '../historyStore.js';
+import { usableScreen, R } from '../screenSnapshot.js';
 
 // Conectado, o painel mostra o status do servidor e o formulário fica recolhido em "Trocar de Nightscout"
 function setHeaderStatus(status) {
@@ -106,6 +107,20 @@ async function loadPatientClock(client) {
     }
 }
 
+// A foto da última tela do Tempo real (screenSnapshot.js), com o fuso, a unidade, as metas e as
+// escolhas de IOB/COB desse Nightscout; false se não há foto que sirva
+async function showSavedScreen(baseUrl) {
+    if (local.get('glc.url') !== baseUrl) return false;
+    const snap = await loadScreen(baseUrl);
+    if (!usableScreen(snap, Date.now()) || state.client) return false;
+    state.previewUrl = baseUrl;
+    state.clock = clockFromProfiles(snap.results[R.profile].ok ? snap.results[R.profile].value : null);
+    state.serverSettings = snap.results[R.status].value?.settings || {};
+    loadProfileFor(baseUrl);
+    applyUnits();
+    return paintSnapshot(snap.results);
+}
+
 // Conecta, valida com /status.json e carrega a aba aberta.
 // Qualquer (re)conexão começa do zero: nada do servidor anterior permanece na tela.
 // Uma de cada vez: Enter num campo durante a conexão (o botão fica desativado, o Enter não) espera
@@ -137,6 +152,7 @@ async function doConnect({ silent = false } = {}) {
     if (!silent) await forgetHistory();
     setHeaderStatus('connecting');
     if (btn) btn.disabled = true;
+    let painted = false;
     try {
         // reconexão da conexão salva: ela já funcionou, então uma falha de rede não é CORS
         // gravou pelo app (Careportal): todas as páginas e as outras abas buscam de novo na hora
@@ -146,7 +162,11 @@ async function doConnect({ silent = false } = {}) {
             if (entries) forgetHistory();
             dataChanged({ entries });
         } });
-        const status = await client.getJson('/api/v1/status.json');
+        const statusP = client.getJson('/api/v1/status.json');
+        statusP.catch(() => {}); // a falha é tratada no await abaixo
+        // conexão lembrada: a foto da última tela aparece enquanto o Nightscout responde
+        if (silent) painted = await showSavedScreen(client.baseUrl);
+        const status = await statusP;
         const clock = await loadPatientClock(client);
         state.client = client;
         state.serverSettings = status.settings || {};
@@ -169,6 +189,8 @@ async function doConnect({ silent = false } = {}) {
         console.error(err);
         state.client = null;
         state.connected = false;
+        // a foto guardada não fica na tela como se estivesse atualizando
+        if (painted) resetSession();
         setHeaderStatus('disconnected');
         selectTab(currentTab());
         showNotice(silent ? t('connection.reconnectFailed', { reason: err.message })

@@ -1272,6 +1272,23 @@ async function tests(page) {
         && (Date.now() - reopenOldest) < 25 * 3600000 && /^Estimativa pelas curvas parecidas/.test(reopen.note) && /dos últimos (29|30|31) dias/.test(reopen.detail ?? ''),
         JSON.stringify({ savedHistory, reopen, requests: reopenLog.map(e => e.query.slice(0, 80)), hours: (Date.now() - reopenOldest) / 3600000 }));
 
+    // Foto da última tela: com a conexão lembrada e o Nightscout lento, a página abre já com os dados da
+    // última vez, marcados como antigos, e troca pelos de agora quando a busca chega
+    await fetch(`${NS}/__control?slow=1.5`);
+    await page.goto(SITE);
+    const snap = await page.eval(`let i = 0; for (; i < 30 && !document.body.classList.contains('live-snapshot'); i++) await wait(50);
+        const shown = { snapshot: document.body.classList.contains('live-snapshot'), title: $('bg-title').textContent, value: $('bg-value').textContent,
+            age: $('bg-age').textContent, ring: $('bg-ring').className, loopAlert: !$('loop-alert').classList.contains('hidden'), diag: $('check-summary').textContent,
+            projection: Chart.getChart($('forecast-chart'))?.data.datasets.find(d => d.id === 'projection')?.data.length ?? null,
+            pulse: getComputedStyle(document.querySelector('#page-live .card')).animationName, ms: i * 50 };
+        for (let k = 0; k < 200 && document.body.classList.contains('live-snapshot'); k++) await wait(100);
+        return { shown, after: { snapshot: document.body.classList.contains('live-snapshot'), title: $('bg-title').textContent, age: $('bg-age').textContent } };`);
+    await fetch(`${NS}/__control?slow=0`);
+    check('tempo real: abre com a foto da última tela (antiga, "Atualizando…", sem projeção, alarme do loop nem diagnóstico) e troca pelos dados de agora',
+        snap.shown.snapshot && /^Glicose às \d\d:\d\d$/.test(snap.shown.title) && /^\d+$/.test(snap.shown.value) && snap.shown.age === 'Atualizando…'
+        && /sgv-ring--old/.test(snap.shown.ring) && !snap.shown.loopAlert && !snap.shown.diag && !snap.shown.projection && snap.shown.pulse === 'none'
+        && !snap.after.snapshot && snap.after.title === 'Glicose agora' && snap.after.age !== 'Atualizando…', JSON.stringify(snap));
+
     // Careportal: insulina negativa não grava; dose grande pede confirmação (aqui, recusada)
     const postsBefore = (await (await fetch(`${NS}/__log`)).json()).filter(e => e.method === 'POST').length;
     // (com o papel careportal: com o token só de leitura, o formulário fica desativado)
@@ -2204,7 +2221,7 @@ async function tests(page) {
         $('clean-next').click(); await wait(100); ${LOADED}
         first().querySelector('input').click(); await wait(50);
         // leituras guardadas para o Tempo real e uma aba do app ouvindo: a limpeza descarta e avisa
-        const idb = (fn) => new Promise(res => { const r = indexedDB.open('glc.history', 1); r.onupgradeneeded = () => r.result.createObjectStore('readings');
+        const idb = (fn) => new Promise(res => { const r = indexedDB.open('glc.history'); r.onupgradeneeded = () => r.result.createObjectStore('readings');
             r.onsuccess = () => { const db = r.result; const tx = db.transaction('readings', 'readwrite'); const q = fn(tx.objectStore('readings')); tx.oncomplete = () => { db.close(); res(q.result); }; }; r.onerror = () => res(-1); });
         await idb(st => st.put({ v: 1 }, '${NS}'));
         const heard = []; const bc = new BroadcastChannel('glicopage'); bc.onmessage = e => heard.push(e.data);

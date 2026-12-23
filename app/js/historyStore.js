@@ -6,6 +6,7 @@
 // apagada em outro aparelho (ou por outro programa) não deixa rastro no Nightscout, e só assim sai daqui.
 //  - Só com a conexão lembrada neste navegador; sem ela (computador compartilhado), nada fica salvo.
 //  - Um registro por Nightscout (o endereço); "Esquecer conexão" e conectar sem lembrar apagam todos.
+//  - No mesmo banco, a foto da última tela do Tempo real (screenSnapshot.js), apagada junto.
 //  - Excluir leituras por este navegador (Careportal ou limpeza) apaga o guardado: o próximo
 //    carregamento busca os 30 dias.
 // Os bolus e os carboidratos continuam vindo inteiros a cada carregamento: são poucos, e assim uma
@@ -13,6 +14,8 @@
 
 const DB_NAME = 'glc.history';
 const STORE = 'readings';
+const SCREEN = 'screen';         // a foto da última tela do Tempo real (screenSnapshot.js)
+const DB_VERSION = 2;            // do banco: a 2 acrescentou a foto da tela
 const VERSION = 1;               // do formato guardado: outro número, busca tudo de novo
 export const REFETCH_MS = 12 * 60 * 60 * 1000;
 export const FULL_EVERY_MS = 24 * 60 * 60 * 1000;   // de quanto em quanto tempo busca tudo de novo
@@ -61,12 +64,14 @@ function openDb() {
     return new Promise(resolve => {
         let req;
         try {
-            req = indexedDB.open(DB_NAME, 1);
+            req = indexedDB.open(DB_NAME, DB_VERSION);
         } catch {
             resolve(null);
             return;
         }
-        req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+        req.onupgradeneeded = () => {
+            for (const name of [STORE, SCREEN]) if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name);
+        };
         req.onsuccess = () => resolve(req.result);
         // navegação privada ou armazenamento bloqueado: segue sem guardar
         req.onerror = () => resolve(null);
@@ -74,13 +79,13 @@ function openDb() {
     });
 }
 
-async function run(mode, fn) {
+async function run(mode, fn, store = STORE) {
     const db = await openDb();
     if (!db) return null;
     try {
         return await new Promise((resolve, reject) => {
-            const tx = db.transaction(STORE, mode);
-            const req = fn(tx.objectStore(STORE));
+            const tx = db.transaction(store, mode);
+            const req = fn(tx.objectStore(store));
             tx.oncomplete = () => resolve(req?.result ?? null);
             tx.onerror = () => reject(tx.error);
             tx.onabort = () => reject(tx.error);
@@ -106,10 +111,28 @@ export async function saveHistory(baseUrl, value) {
     }
 }
 
+// Apaga as leituras guardadas e a foto da tela (de todos os Nightscouts)
 export async function forgetHistory() {
     try {
         await run('readwrite', store => store.clear());
+        await run('readwrite', store => store.clear(), SCREEN);
     } catch (err) {
         console.warn('[GlicoPage] histórico guardado não apagado:', err?.message || err);
+    }
+}
+
+export async function loadScreen(baseUrl) {
+    try {
+        return await run('readonly', store => store.get(baseUrl), SCREEN);
+    } catch {
+        return null;
+    }
+}
+
+export async function saveScreen(baseUrl, value) {
+    try {
+        await run('readwrite', store => store.put(value, baseUrl), SCREEN);
+    } catch (err) {
+        console.warn('[GlicoPage] foto da tela não guardada:', err?.message || err);
     }
 }

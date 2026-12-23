@@ -673,6 +673,8 @@
     body.conn-remembered:not(.app-ready) #welcome { display: none !important; }
     body.conn-remembered:not(.app-ready) #page-live { display: flex !important; }
     body.conn-remembered:not(.app-ready) #page-live .card { animation: glc-pulse 1.4s ease-in-out infinite; }
+    /* com a foto da última tela (screenSnapshot.js) já desenhada, sem pulsar: o "Atualizando…" avisa */
+    body.live-snapshot #page-live .card { animation: none; }
     @keyframes glc-pulse { 50% { opacity: .55; } }
     /* sem relatório (ainda não carregou, sem leituras): só o cabeçalho, o período e o cartão de carregamento */
     #page-report.no-data > :not(#period-bar):not(.report-head):not(.loading-card) { display: none !important; }
