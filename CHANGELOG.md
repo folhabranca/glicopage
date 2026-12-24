@@ -4,7 +4,9 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
-## Próxima versão
+## 0.018 — 24/12/2026
+
+O GlicoPage passa a saber onde o sensor está, para a região não ser oferecida como local de aplicação, e o relatório impresso volta a gastar menos folhas.
 
 ### Careportal
 
