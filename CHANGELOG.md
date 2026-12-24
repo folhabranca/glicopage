@@ -4,6 +4,12 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
+## Próxima versão
+
+### Tempo real, Diário e Relatório
+
+- **Registros do Glucy (o antigo JugglucoNG):** a basal da caneta, que ele manda ao Nightscout como uma nota, passa a contar como dose de ação longa (insulina do dia, "Última basal" e rodízio dos locais). A insulina ativa enviada por ele não aparece mais como "do loop" nem substitui o cálculo escolhido. A duração dos carboidratos sai em minutos na exportação, o texto automático some das notas, e o exercício mostra a intensidade. Os registros do xDrip, do AAPS e do Juggluco continuam lidos como antes.
+
 ## 0.016 — 22/12/2026
 
 O Tempo real abre bem mais rápido, já com a última tela; avisa em texto quando os momentos parecidos indicam chance de baixa; e o relatório separa lanches e ceia das refeições principais.

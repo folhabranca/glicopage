@@ -1,6 +1,6 @@
 // Resumo do dia para o Tempo real (puro: testado em tests/today.test.js).
 import { dedupeReadings, summarize } from './stats.js';
-import { num, timeOf, isSmb } from './treatment.js';
+import { num, timeOf, isSmb, isGlucyName } from './treatment.js';
 import { t, K } from './i18n.js';
 
 // Microbolus automáticos do loop (AAPS, Trio, isSmb) entram na soma, mas não são "o último bolus"
@@ -90,6 +90,8 @@ export const effectiveDia = (dia, exponential) => {
 function loopIob(deviceStatus, now) {
     let best = null;
     for (const d of deviceStatus || []) {
+        // O Glucy (app do sensor) pode mandar a conta dele no campo dos loops: não é de um loop
+        if (isGlucyName(d.device)) continue;
         const raw = d.openaps?.iob ?? d.loop?.iob ?? d.pump?.iob;
         const item = Array.isArray(raw) ? raw[0] : raw;
         const value = parseFloat(item?.iob ?? item?.bolusiob);

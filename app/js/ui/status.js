@@ -4,7 +4,7 @@ import { classify, RANGES, LIMITS } from '../config.js';
 import { normalizeEntries, dedupeReadings } from '../stats.js';
 import { activeProfile } from '../forecast.js';
 import { fmtBg, fmtDelta, unitLabel, dec, plainNumber, isMmol, MGDL_PER_MMOL } from '../units.js';
-import { isoParam } from '../treatment.js';
+import { isoParam, isGlucyName } from '../treatment.js';
 import { $, h, setText, setClass, show, local } from '../dom.js';
 import { state, onRedraw, onReset, sequencer } from '../state.js';
 import { replaceChart } from './charts.js';
@@ -69,7 +69,8 @@ function renderHealth(lines, down = false) {
 export function extractMetabolic(props) {
     const num = v => (v === undefined || v === null || isNaN(parseFloat(v)) ? null : parseFloat(v));
     const p = props || {};
-    const iob = num(p.iob?.iob) ?? num(p.bwp?.iob) ?? num(p.iob?.display) ?? num(p.bwp?.displayIOB);
+    // com "Enviar insulina ativa" ligado no Glucy, o Nightscout repassa a conta dele: a página faz a sua
+    const iob = isGlucyName(p.iob?.device) ? null : num(p.iob?.iob) ?? num(p.bwp?.iob) ?? num(p.iob?.display) ?? num(p.bwp?.displayIOB);
     const cob = num(p.cob?.cob) ?? num(p.bwp?.cob) ?? num(p.cob?.display) ?? num(p.bwp?.displayCOB);
     let basalText = null;
     const b = p.basal?.current ? num(p.basal.current.totalbasal) ?? num(p.basal.current.basal) : null;

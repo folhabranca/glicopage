@@ -52,8 +52,33 @@ const JUGGLUCO_TAG = /^\s*(long|rapid)-acting\s*$/i;
 const isPriming = t => /^priming$/i.test(t.type || '') && num(t.insulin, 0) > 0;
 const markedLong = t => t.isBasalInsulin === true || /^\s*long-acting\s*$/i.test(t.notes || '');
 
-export function normalizeTreatment(t) {
-    if (!t || typeof t !== 'object') return t;
+// O Glucy (o antigo JugglucoNG) assina "JugglucoNG" em `app`, `enteredBy` e no `device` do status. As
+// regras abaixo só valem para o que ele assina: os registros do xDrip, do AAPS e do Juggluco não mudam.
+const GLUCY = /^(?:jugglucong|glucy)$/i;
+export const isGlucyName = name => typeof name === 'string' && GLUCY.test(name.trim());
+const isGlucy = t => isGlucyName(t.app) || isGlucyName(t.enteredBy);
+// O que ele escreve no começo das notas, antes da observação da pessoa (separadas por " | ")
+const GLUCY_NOTE = /^\s*(?:(?:long|rapid)-acting|basal injection: .*? [\d.]+ U)\s*(?:\|\s*|$)/i;
+
+// Um registro do Glucy como os dos outros apps (JournalTreatmentTransfer.kt):
+//  - a basal da caneta vem como nota (eventType "Note"), com `isBasalInsulin: true`, a dose em `amount`
+//    e sem `insulin`: a dose passa para `insulin`, e o tipo "nota" sai;
+//  - a `duration` dos carboidratos vem em milissegundos (igual a `durationInMilliseconds`): vira minutos.
+function fromGlucy(t) {
+    const out = { ...t };
+    if (typeof t.notes === 'string') out.notes = t.notes.replace(GLUCY_NOTE, '');
+    if (t.isBasalInsulin === true && !(num(t.insulin) > 0) && num(t.amount) > 0) {
+        out.insulin = num(t.amount);
+        if (t.eventType === 'Note') out.eventType = '';
+    }
+    const ms = num(t.durationInMilliseconds);
+    if (num(t.carbs) > 0 && ms > 0 && num(t.duration) === ms) out.duration = Math.round(ms / 60000);
+    return out;
+}
+
+export function normalizeTreatment(raw) {
+    if (!raw || typeof raw !== 'object') return raw;
+    const t = isGlucy(raw) ? fromGlucy(raw) : raw;
     if (isPriming(t)) return { ...t, insulin: null, primingInsulin: num(t.insulin, 0) };
     // A marca do Juggluco não é uma observação da pessoa
     const base = JUGGLUCO_TAG.test(t.notes || '') ? { ...t, notes: '' } : t;

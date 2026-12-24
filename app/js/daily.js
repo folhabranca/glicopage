@@ -5,7 +5,7 @@ import { summarize, cgmEvents, detectInterval, sensorCoverage } from './stats.js
 import { num as toNumber, timeOf, isSmb } from './treatment.js';
 import { iobCurve, cobCurve, sensorCobCurve } from './today.js';
 import { dec, decAuto } from './units.js';
-import { t } from './i18n.js';
+import { t, K } from './i18n.js';
 
 const MIN = 60 * 1000;
 
@@ -28,11 +28,14 @@ const num = v => toNumber(v, null);
 // Cada função dá { text, minutes }: o texto sem a duração (a faixa do gráfico usa assim) e a
 // duração em minutos (a lista junta: "Exercício por 30 min").
 const minutesOf = tr => (num(tr.duration) ? Math.round(num(tr.duration)) : 0);
+// O Glucy diz a intensidade do exercício (light, moderate, intense)
+const EXERCISE = { light: K('event.exerciseLight'), moderate: K('event.exerciseModerate'), intense: K('event.exerciseIntense') };
+const exerciseText = tr => (Object.hasOwn(EXERCISE, tr.intensity) ? t(EXERCISE[tr.intensity]) : t('event.exercise'));
 const EVENT_TEXT = {
     'Note': () => ({ text: t('event.note') }),
     'Announcement': () => ({ text: t('event.announcement') }),
     'Question': () => ({ text: t('event.question') }),
-    'Exercise': tr => ({ text: t('event.exercise'), minutes: minutesOf(tr) }),
+    'Exercise': tr => ({ text: exerciseText(tr), minutes: minutesOf(tr) }),
     'Sensor Change': () => ({ text: t('event.sensorChange') }),
     'Sensor Start': () => ({ text: t('event.sensorStart') }),
     'Site Change': () => ({ text: t('event.siteChange') }),
