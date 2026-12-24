@@ -1,4 +1,5 @@
 // Resumo do dia para o Tempo real (puro: testado em tests/today.test.js).
+import { ageText } from './ages.js';
 import { dedupeReadings, summarize } from './stats.js';
 import { num, timeOf, isSmb, isGlucyName } from './treatment.js';
 import { t, K } from './i18n.js';
@@ -48,6 +49,7 @@ export function elapsed(ms, now = Date.now()) {
     const minutes = Math.max(0, Math.floor((now - ms) / 60000));
     if (minutes < 60) return t('time.minutes', { min: minutes });
     const h = Math.floor(minutes / 60);
+    if (h >= 24) return ageText(h / 24); // "2 dias e 5 horas", como a idade do sensor
     const m = minutes % 60;
     return m ? t('time.hoursMinutes', { h, min: m }) : t('time.hours', { h });
 }

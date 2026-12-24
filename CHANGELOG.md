@@ -4,6 +4,14 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
+## 0.019 — 24/12/2026
+
+Os textos de "há quanto tempo" passam a mostrar dias e horas a partir de 24 h.
+
+### Tempo real e Careportal
+
+- **Tempo em dias:** a partir de 24 h, os textos de "há quanto tempo" mostram dias e horas ("há 2 dias e 5 horas", e não "há 53 h 3 min"), como no uso de cada local de aplicação.
+
 ## 0.018 — 24/12/2026
 
 O GlicoPage passa a saber onde o sensor está, para a região não ser oferecida como local de aplicação, e o relatório impresso volta a gastar menos folhas.

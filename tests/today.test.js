@@ -56,6 +56,10 @@ Deno.test('ago: minutos e horas', () => {
     assert.equal(ago(NOW - 35 * MIN, NOW), 'há 35 min');
     assert.equal(ago(NOW - 80 * MIN, NOW), 'há 1 h 20 min');
     assert.equal(ago(NOW - 120 * MIN, NOW), 'há 2 h');
+    assert.equal(ago(NOW - (24 * 60 - 1) * MIN, NOW), 'há 23 h 59 min');
+    assert.equal(ago(NOW - 24 * 60 * MIN, NOW), 'há 1 dia');
+    assert.equal(ago(NOW - (53 * 60 + 3) * MIN, NOW), 'há 2 dias e 5 horas');
+    assert.equal(ago(NOW - (47 * 60 + 59) * MIN, NOW), 'há 1 dia e 23 horas');
 });
 
 Deno.test('insulina ativa: o valor do Nightscout vale primeiro', () => {
