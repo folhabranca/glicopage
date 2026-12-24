@@ -4,7 +4,9 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
-## Próxima versão
+## 0.017 — 24/12/2026
+
+O GlicoPage passa a ler os registros do Glucy: a basal da caneta conta como dose, e a insulina ativa que ele envia não se passa pela de um loop.
 
 ### Tempo real, Diário e Relatório
 
