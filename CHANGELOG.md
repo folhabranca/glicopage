@@ -4,6 +4,17 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
+## Próxima versão
+
+### Careportal
+
+- **Local do sensor:** em "Locais de hoje", marque no mapa do corpo onde o sensor está. A região fica cinza, com um disco, sai da sugestão do próximo local e não pode ser escolhida para uma dose. Quando chega o início de um sensor novo, ela é liberada e o GlicoPage pergunta onde ele está. A marcação vai numa nota no Nightscout e vale em todos os aparelhos.
+
+### Relatório e Diário
+
+- **Impressão com até quatro dias por página:** no anexo "dias em detalhe" e no Diário impresso, os números de cada dia passam para duas colunas e ficam da altura do gráfico. Antes cabiam três dias por folha, e o quarto do anexo ia sozinho para mais uma página.
+- **Impressão com a comparação de períodos:** com ela carregada, o mapa de calor e as "Estatísticas por hora" não cabiam na mesma folha por poucos milímetros. O gráfico por hora ficou um pouco mais baixo no papel, e o relatório de 7 ou 14 dias volta a 13 páginas.
+
 ## 0.017 — 24/12/2026
 
 O GlicoPage passa a ler os registros do Glucy: a basal da caneta conta como dose, e a insulina ativa que ele envia não se passa pela de um loop.

@@ -717,6 +717,7 @@
                     <div class="sites-info">
                         <p id="sites-map-info" class="sites-map-info hidden" aria-live="polite"></p>
                         <p id="sites-suggest" class="sites-suggest"></p>
+                        <p class="sites-sensor"><span id="sites-sensor-text"></span> <button type="button" id="sites-sensor-edit" class="btn btn--sm"></button></p>
                         <ol id="sites-list" class="sites-list hidden"></ol>
                         <p id="sites-empty" class="hint hidden"></p>
                         <div id="sites-pending" class="site-pending hidden">
@@ -726,7 +727,7 @@
                         </div>
                         <details class="disclosure">
                             <summary data-i18n="ui.sites-card.como-ler">Como ler</summary>
-                            <p class="hint mt" data-i18n="ui.sites-card.desde-00-00-o">Desde 00:00. O número é a ordem do dia; contorno tracejado: o próximo local sugerido, o que está há mais tempo sem uso. Amarelo: a mesma região duas vezes hoje. Toque numa região para ver quando ela foi usada. Trocar de região a cada dose evita a lipo-hipertrofia, que atrapalha a absorção.</p>
+                            <p class="hint mt" data-i18n="ui.sites-card.desde-00-00-o">Desde 00:00. O número é a ordem do dia; contorno tracejado: o próximo local sugerido, o que está há mais tempo sem uso. Amarelo: a mesma região duas vezes hoje. Cinza com um disco: onde está o sensor. Toque numa região para ver quando ela foi usada. Trocar de região a cada dose evita a lipo-hipertrofia, que atrapalha a absorção.</p>
                         </details>
                     </div>
                 </div>
@@ -757,6 +758,7 @@
                     <div id="treat-site-field" class="field span-all site-field hidden">
                         <div class="row row--between"><span class="field__label" data-i18n="ui.treat-site.local-da-aplicacao">Local da aplicação (opcional)</span><button type="button" id="treat-site-clear" class="btn btn--ghost btn--sm hidden" data-i18n="ui.treat-site-clear">Limpar</button></div>
                         <div id="treat-site-map" class="site-map"></div>
+                        <p id="treat-site-sensor" class="hint hidden"></p>
                         <p id="treat-site-choice" class="hint" aria-live="polite"></p>
                         <p id="treat-site-warn" class="notice warn hidden"></p>
                     </div>
@@ -1002,7 +1004,7 @@
                 <div id="print-sections"></div>
             </fieldset>
             <fieldset id="print-days-fieldset" class="print-dialog-sections">
-                <legend data-i18n="ui.print-days-fieldset.dias-em-detalhe-anexo">Dias em detalhe (anexo, cerca de meia página cada)</legend>
+                <legend data-i18n="ui.print-days-fieldset.dias-em-detalhe-anexo">Dias em detalhe (anexo, até quatro por página)</legend>
                 <div id="print-days-choices"></div>
                 <p class="print-dialog-hint mt" data-i18n="ui.print-days-fieldset.sugeridos-pelos-dias-com">Sugeridos pelos dias com hipoglicemia grave e pelo pior dia do período. Para incluir outro dia, abra-o no Diário e use "Incluir na impressão do relatório".</p>
             </fieldset>
@@ -1019,6 +1021,7 @@
             <h2 id="site-dialog-title" class="card__title" data-i18n="ui.site-dialog-title">Onde foi aplicada?</h2>
             <p id="site-dialog-dose" class="strong"></p>
             <div id="site-dialog-map" class="site-map"></div>
+            <p id="site-dialog-sensor" class="hint hidden"></p>
             <p id="site-dialog-choice" class="hint" aria-live="polite"></p>
             <p id="site-dialog-warn" class="notice warn hidden"></p>
             <p id="site-dialog-suggest" class="hint"></p>
@@ -1026,6 +1029,21 @@
             <div class="print-dialog-actions">
                 <button type="button" id="site-dialog-cancel" class="btn" data-i18n="ui.site-dialog-cancel">Cancelar</button>
                 <button type="button" id="site-dialog-save" class="btn btn--primary" data-i18n="ui.site-dialog-save">Salvar local</button>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog id="sensor-dialog" class="print-dialog site-dialog screen-only" aria-labelledby="sensor-dialog-title">
+        <div class="site-dialog__body">
+            <h2 id="sensor-dialog-title" class="card__title" data-i18n="ui.sensor-dialog-title">Onde está o sensor?</h2>
+            <p class="hint" data-i18n="ui.sensor-dialog.a-regiao-sai-das">A região sai das opções de aplicação e da sugestão até o próximo início de sensor.</p>
+            <div id="sensor-dialog-map" class="site-map"></div>
+            <button type="button" id="sensor-dialog-other" class="btn btn--sm sensor-dialog__other" aria-pressed="false" data-i18n="ui.sensor-dialog-other">Outro lugar, fora do mapa</button>
+            <p id="sensor-dialog-choice" class="hint" aria-live="polite"></p>
+            <p id="sensor-dialog-error" class="print-dialog-error" role="alert"></p>
+            <div class="print-dialog-actions">
+                <button type="button" id="sensor-dialog-cancel" class="btn" data-i18n="ui.sensor-dialog-cancel">Cancelar</button>
+                <button type="button" id="sensor-dialog-save" class="btn btn--primary" data-i18n="ui.sensor-dialog-save">Salvar local</button>
             </div>
         </div>
     </dialog>

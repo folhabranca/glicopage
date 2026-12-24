@@ -763,9 +763,15 @@
         .daily-grid--report .daily-cell__tir { font-size: 7px; }
         .paper-offscreen { position: static; width: auto; }
         #print-days { break-before: page; }
-        /* um dia por cartão, dois a três por página (Diário e anexo do relatório) */
-        .day-row { break-inside: avoid; margin-bottom: 3mm; padding: 6px; }
-        .day-row__body { grid-template-columns: minmax(0, 1fr) 150px; gap: 6px; margin-top: 2px; }
+        /* um dia por cartão, até quatro por página (Diário e anexo do relatório): os números em duas
+           colunas ficam da altura do gráfico; numa só, passavam dele e o 4º dia ia para outra folha */
+        .day-row { break-inside: avoid; margin: 0 0 2mm; padding: 6px; }
+        #print-days-list { gap: 0; margin-top: 2mm; }
+        .day-row__head > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; }
+        .day-row__body { grid-template-columns: minmax(0, 1fr) 260px; gap: 8px; margin-top: 2px; }
+        .day-row__stats { columns: 2; column-gap: 8px; }
+        .day-row__stats > .daily-ranges { column-span: all; }
+        .day-row__stats .day-row__more, .day-row__stats .kv__row { break-inside: avoid; }
         .chart--dayfull { height: 190px; }
         .day-row__events { display: none; }
         .day-row__stats .day-row__more, .day-row__stats .day-row__glucose-more { display: block !important; }
@@ -801,7 +807,8 @@
         .print-solo { grid-column: 1 / -1 !important; }
         #paper-notes { margin-top: 12mm; }
         #insulin .custom-chart { height: 200px; }
-        #hourly .custom-chart { height: 240px; }
+        /* 200 px: com a comparação de períodos carregada, este cartão divide a folha com o mapa de calor */
+        #hourly .custom-chart { height: 200px; }
         #events .custom-chart { height: 150px; }
         .profile-row, .date-range { display: none; }
         .report-print-head { border-bottom: 2px solid var(--border-strong); padding-bottom: 2mm; margin-bottom: 2mm; }
@@ -993,8 +1000,14 @@
     .body-map__site.is-suggested rect { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 3 2; }
     .body-map__site.is-selected rect { fill: var(--accent); stroke: var(--accent); }
     .body-map__site.is-selected text { fill: var(--accent-text); }
+    .body-map__site.is-sensor rect { fill: var(--border-strong); stroke: var(--text-faint); stroke-dasharray: none; }
+    .body-map__sensor { pointer-events: none; }
+    .body-map__sensor circle:first-child { fill: var(--surface); stroke: var(--text); stroke-width: 1.2; }
+    .body-map__sensor circle:last-child { fill: var(--text); }
     .body-map--pick .body-map__site { cursor: pointer; }
     .body-map--pick .body-map__site:hover rect { stroke: var(--accent); stroke-width: 2; }
+    .body-map--pick .body-map__site.is-sensor { cursor: not-allowed; }
+    .body-map--pick .body-map__site.is-sensor:hover rect { stroke: var(--text-faint); stroke-width: 1; }
     .body-map--pick .body-map__site:focus { outline: none; }
     .body-map--pick .body-map__site:focus-visible rect { stroke: var(--accent); stroke-width: 2.5; }
     .body-map--info .body-map__site { cursor: pointer; }
@@ -1017,6 +1030,9 @@
     .sites-info { display: flex; flex-direction: column; gap: .6rem; min-width: 0; margin-top: .75rem; }
     .sites-info .sites-list { margin-top: 0; }
     .sites-suggest { font-weight: 600; font-size: .9rem; }
+    .sites-sensor { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; font-size: .9rem; }
+    .sensor-dialog__other { align-self: center; }
+    .sensor-dialog__other[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
     .sites-map-info { font-size: .875rem; margin-bottom: var(--sp-2, .5rem); }
     /* computador: o mapa à esquerda e o texto à direita, para o card não ficar alto */
     @media (min-width: 768px) {

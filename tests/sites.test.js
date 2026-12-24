@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {
     SITES, isDose, isSiteLink, buildSiteLink, withSite, linkSites, pendingDoses, lastUse, suggestNext, recentUse,
-    todaySites, DAY_MS, REPEAT_DAYS
+    todaySites, DAY_MS, REPEAT_DAYS, buildSensorMark, isSensorMark, sensorPlace, blockedSite, SENSOR_ELSEWHERE, SENSOR_MARK_DAYS
 } from '../app/js/sites.js';
 
 const NOW = Date.parse('2026-11-20T15:00:00Z');
@@ -131,4 +131,49 @@ Deno.test('locais: a mesma dose de dois uploaders (outro _id, mesma hora e insul
     assert.deepEqual(linked.doses.map(d => d.dose._id), ['a', 'c']);
     assert.equal(linked.doses[0].site, 'arm-l', 'o local dado à cópia vale para a dose');
     assert.equal(pendingDoses(linked, NOW).length, 1);
+});
+
+const mark = (site, minutesAgo) => buildSensorMark(site, 'Local do sensor', NOW - minutesAgo * 60000);
+const start = (minutesAgo, eventType = 'Sensor Start') => ({ eventType, enteredBy: 'JugglucoNG', created_at: at(minutesAgo) });
+const DAY_MIN = 24 * 60;
+
+Deno.test('sensor: a marca é uma nota à parte, que não conta como dose nem como local de dose', () => {
+    const m = mark('arm-l', 10);
+    assert.ok(isSensorMark(m));
+    assert.deepEqual([m.eventType, m.sensorSite, m.enteredBy, m.created_at], ['Note', 'arm-l', 'GlicoPage', at(10)]);
+    assert.ok(!isDose(m) && !isSiteLink(m));
+    assert.ok(!isSensorMark({ eventType: 'Note', sensorSite: 'nariz' }));
+    assert.deepEqual(linkSites([m]), { doses: [], orphans: [] });
+});
+
+Deno.test('sensor: vale a marca mais recente, até o próximo início de sensor', () => {
+    const marks = [mark('arm-l', 5 * DAY_MIN), mark('arm-r', 2 * DAY_MIN)];
+    const started = NOW - 6 * DAY_MS;
+    assert.deepEqual(sensorPlace(marks, [start(6 * DAY_MIN), start(20 * DAY_MIN)], NOW), { site: 'arm-r', startedAt: started, markedAt: NOW - 2 * DAY_MS, changed: false });
+    const changed = sensorPlace(marks, [start(6 * DAY_MIN), start(60, 'Sensor Change')], NOW);
+    assert.deepEqual([changed.site, changed.changed, changed.startedAt], [null, true, NOW - 60 * 60000]);
+    assert.deepEqual(sensorPlace([...marks, mark('butt-l', 30)], [start(60)], NOW).site, 'butt-l', 'o novo foi marcado');
+});
+
+Deno.test('sensor: marcado ao colocar, antes de o app registrar o início, continua valendo', () => {
+    assert.deepEqual(sensorPlace([mark('arm-l', 180)], [start(120)], NOW).site, 'arm-l');
+    assert.deepEqual(sensorPlace([mark('arm-l', 300)], [start(120)], NOW).site, null, '3 h depois já é outro sensor');
+});
+
+Deno.test('sensor: sem marca, sem dados, marca antiga ou no futuro não bloqueiam nada', () => {
+    for (const [marks, starts] of [[[], []], [null, null], [[mark('arm-l', (SENSOR_MARK_DAYS + 1) * DAY_MIN)], []], [[mark('arm-l', -60)], []]]) {
+        const place = sensorPlace(marks, starts, NOW);
+        assert.deepEqual([place.site, place.changed, blockedSite(place, NOW)], [null, false, null]);
+    }
+    assert.deepEqual(sensorPlace([mark('arm-l', 60)], [], NOW).site, 'arm-l', 'sem inícios registrados, vale a marca');
+});
+
+Deno.test('sensor: a região sai da sugestão e das doses de quando ele já estava lá', () => {
+    const place = sensorPlace([mark('abd-ul', 60)], [start(120)], NOW);
+    assert.deepEqual(blockedSite(place, NOW), 'abd-ul');
+    assert.deepEqual(blockedSite(place, NOW - 90 * 60000), 'abd-ul', 'entre o início e a marca');
+    assert.deepEqual(blockedSite(place, NOW - 180 * 60000), null, 'dose de antes do sensor');
+    assert.deepEqual(blockedSite(sensorPlace([mark(SENSOR_ELSEWHERE, 60)], [], NOW), NOW), null, 'fora do mapa');
+    assert.deepEqual(suggestNext({}), 'abd-ul');
+    assert.deepEqual(suggestNext({}, 'abd-ul'), 'abd-ur');
 });

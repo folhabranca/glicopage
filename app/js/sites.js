@@ -123,14 +123,56 @@ export function lastUse(linked, now = Infinity, trustBefore = -Infinity) {
     return out;
 }
 
-// Próxima região: a que está há mais tempo sem uso (nunca usada vem antes; empate pela ordem de SITES)
-export function suggestNext(uses) {
+// Próxima região: a que está há mais tempo sem uso (nunca usada vem antes; empate pela ordem de SITES).
+// `blocked`: a região do sensor, que nunca é sugerida
+export function suggestNext(uses, blocked = null) {
     let best = null;
     for (const site of SITES) {
+        if (site === blocked) continue;
         const at = uses[site] ?? -Infinity;
         if (best === null || at < (uses[best] ?? -Infinity)) best = site;
     }
     return best;
+}
+
+// ---------- Local do sensor ----------
+// Onde o sensor de glicose está: a região sai das opções e da sugestão enquanto ele estiver lá. Vai
+// numa nota do GlicoPage (`sensorSite`), e não no início do sensor, que vem de outro app (Glucy,
+// xDrip) e pode ser reenviado. A marca mais recente vale até o próximo início ou troca de sensor.
+const SENSOR_FIELD = 'sensorSite';
+export const SENSOR_ELSEWHERE = 'other'; // fora do mapa (ex.: peito): não bloqueia nenhuma região
+// Por quanto tempo uma marca vale sem nenhuma troca registrada depois dela
+export const SENSOR_MARK_DAYS = 30;
+// Quem marca o local logo ao colocar o sensor marca antes de o app dele registrar o início
+const SENSOR_START_DELAY_MS = 2 * 60 * 60 * 1000;
+
+export const isSensorMark = t => t?.eventType === 'Note' && (isSite(t[SENSOR_FIELD]) || t[SENSOR_FIELD] === SENSOR_ELSEWHERE);
+
+export function buildSensorMark(site, text, now) {
+    return { eventType: 'Note', notes: text, [SENSOR_FIELD]: site, enteredBy: 'GlicoPage', created_at: new Date(now).toISOString() };
+}
+
+const latest = (list, now) => (Array.isArray(list) ? list : [])
+    .reduce((best, t) => (timeOf(t) <= now && !(best && timeOf(t) <= timeOf(best)) ? t : best), null);
+
+// `treatments`: onde procurar as marcas; `starts`: inícios e trocas de sensor. Devolve
+// { site, startedAt, markedAt, changed }: `site` é a região, SENSOR_ELSEWHERE ou null (sem marca, ou
+// `changed`: o sensor foi trocado depois dela, e falta dizer onde está o novo).
+export function sensorPlace(treatments, starts, now) {
+    const mark = latest((Array.isArray(treatments) ? treatments : []).filter(isSensorMark), now);
+    const start = latest(starts, now);
+    const startedAt = start ? timeOf(start) : null;
+    const markedAt = mark ? timeOf(mark) : null;
+    const none = { site: null, startedAt, markedAt: null, changed: false };
+    if (!mark || now - markedAt > SENSOR_MARK_DAYS * DAY_MS) return none;
+    if (startedAt !== null && startedAt > markedAt + SENSOR_START_DELAY_MS) return { ...none, changed: true };
+    return { site: mark[SENSOR_FIELD], startedAt, markedAt, changed: false };
+}
+
+// A região que não pode receber uma dose na hora `at`: a do sensor, se ele já estava lá
+export function blockedSite(place, at) {
+    if (!isSite(place?.site)) return null;
+    return at >= (place.startedAt ?? place.markedAt) ? place.site : null;
 }
 
 // A região foi usada há menos de REPEAT_DAYS? Devolve há quantos dias (0 = hoje), ou null

@@ -290,7 +290,7 @@ export default {
 
     // ui/sites.js e sites.js: local de aplicação da insulina
     'ui.site-pending.lancou-a-dose-em': 'Lançou a dose noutra aplicação, como o xDrip? Toque nela para indicar onde a administrou. A dose não é alterada: o local fica num registo à parte.',
-    'ui.sites-card.desde-00-00-o': 'Desde as 00:00. O número é a ordem do dia; contorno tracejado: o próximo local sugerido, o que está há mais tempo sem uso. Amarelo: a mesma região duas vezes hoje. Toque numa região para ver quando foi usada. Mudar de região a cada dose evita a lipo-hipertrofia, que prejudica a absorção.',
+    'ui.sites-card.desde-00-00-o': 'Desde as 00:00. O número é a ordem do dia; contorno tracejado: o próximo local sugerido, o que está há mais tempo sem uso. Amarelo: a mesma região duas vezes hoje. Cinzento com um disco: onde está o sensor. Toque numa região para ver quando foi usada. Mudar de região a cada dose evita a lipo-hipertrofia, que prejudica a absorção.',
     'ui.site-dialog-title': 'Onde foi administrada?',
     'ui.site-dialog-save': 'Guardar local',
     'site.abd-ul': 'Abdómen, esquerda, acima do umbigo',
@@ -309,6 +309,10 @@ export default {
     'sites.pickFor': 'Indicar onde esta dose foi administrada',
     'sites.saveFailed': 'Não foi possível guardar o local: {reason}',
     'sites.needsInsulin': 'O local da administração vai junto de uma dose: preencha a insulina ou limpe o local.',
+    'ui.sensor-dialog.a-regiao-sai-das': 'A região sai das opções de administração e da sugestão até ao próximo início de sensor.',
+    'ui.sensor-dialog-save': 'Guardar local',
+    'sites.sensorAsk': 'Onde está o sensor? A região sai das opções de administração.',
+    'sites.sensorUnknown': 'Não foi possível verificar onde está o sensor.',
     'ui.treat-site.local-da-aplicacao': 'Local da administração (opcional)',
 
     // relatórios de ajuste (compareCard.js, adjustCards.js)

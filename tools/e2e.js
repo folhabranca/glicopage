@@ -920,7 +920,7 @@ async function tests(page) {
         mark.pressed === 'true' && /marcado no Diário/.test(mark.text || '') && mark.checked && !mark.after.marked.includes(mark.key)
         && mark.pressedAfter === 'false', JSON.stringify(mark));
 
-    // Diário no papel: cada dia em um cartão baixo (dois a três por página), números ao lado do gráfico,
+    // Diário no papel: cada dia em um cartão baixo (até quatro por página), números ao lado do gráfico,
     // sem a barra de período, as camadas e os registros
     await page.send('Emulation.setEmulatedMedia', { media: 'print' });
     const dprint = await page.eval(`
@@ -1358,6 +1358,20 @@ async function tests(page) {
         const marked = [...$('sites-map').querySelectorAll('.is-marked')].map(g => g.dataset.site);
         const list = $('sites-list').textContent;
         const pendingAfter = document.querySelectorAll('#sites-pending-list button').length;
+        // Local do sensor: marcado no mapa, a região fica bloqueada e fora da sugestão
+        const sensorAsk = $('sites-sensor-text').textContent;
+        $('sites-sensor-edit').click(); await wait(200);
+        const sensorOff = $('sensor-dialog-save').disabled;
+        $('sensor-dialog-map').querySelector('[data-site="abd-ul"]').dispatchEvent(new MouseEvent('click', { bubbles: true })); await wait(100);
+        $('sensor-dialog-save').click();
+        for (let i = 0; i < 50 && !$('sites-map').querySelector('.is-sensor'); i++) await wait(100);
+        const sensor = { ask: sensorAsk, off: sensorOff, closed: !$('sensor-dialog').open, text: $('sites-sensor-text').textContent, suggest: $('sites-suggest').textContent,
+            shown: [...$('sites-map').querySelectorAll('.is-sensor')].map(g => g.dataset.site) };
+        $('treat-insulin').value = '1'; $('treat-insulin').dispatchEvent(new Event('input'));
+        const sensorRegion = $('treat-site-map').querySelector('[data-site="abd-ul"]');
+        sensorRegion.dispatchEvent(new MouseEvent('click', { bubbles: true })); await wait(100);
+        Object.assign(sensor, { disabled: sensorRegion.getAttribute('aria-disabled'), picked: Boolean($('treat-site-map').querySelector('.is-selected')), hint: $('treat-site-sensor').textContent });
+        $('treat-insulin').value = ''; $('treat-insulin').dispatchEvent(new Event('input'));
         // O campo do local no formulário só aparece com insulina; a dose leva o local
         const hiddenEmpty = !$('treat-site-field').checkVisibility();
         $('treat-insulin').value = '2'; $('treat-insulin').dispatchEvent(new Event('input'));
@@ -1369,13 +1383,14 @@ async function tests(page) {
         const careSaved = $('treat-feedback').textContent;
         const cleared = !$('treat-site-field').checkVisibility() && !$('treat-site-map').querySelector('.is-selected');
         $('nav-live').click(); await wait(300);
-        return { card, collapsed, suggest, pendingBefore, title, open, saveOff, dose, choice, pressed, marked, list, pendingAfter, hiddenEmpty, shown, careSaved, cleared };`);
+        return { card, collapsed, suggest, pendingBefore, title, open, saveOff, dose, choice, pressed, marked, list, pendingAfter, hiddenEmpty, shown, careSaved, cleared, sensor };`);
     const sitesPosted = await posted();
     check('Locais de hoje: com bomba e loop nos registros das últimas 24 h, vem recolhido com o motivo; "mostrar os locais" abre',
         !sites.collapsed.body && /bomba e loop/.test(sites.collapsed.note) && sites.collapsed.toggle === 'mostrar os locais'
         && sites.collapsed.opened && sites.collapsed.toggleAfter === 'esconder' && sites.collapsed.expanded === 'true', JSON.stringify(sites.collapsed));
     const link = sitesPosted.find(t => t.injectionSite === 'thigh-r');
     const own = sitesPosted.find(t => t.injectionSite === 'abd-ll');
+    const sensorMark = sitesPosted.find(t => t.sensorSite);
     check('local de aplicação: dose do xDrip sem local → registro à parte; aparece no mapa de hoje do Careportal',
         sites.card && /^Próximo local sugerido: /.test(sites.suggest) && sites.pendingBefore > 0 && /sem local/.test(sites.title) && sites.open && sites.saveOff && /U às/.test(sites.dose) && /xdrip/.test(sites.dose)
         && /Coxa direita/.test(sites.choice) && sites.pressed === 'true' && sites.marked.includes('thigh-r') && /Coxa direita/.test(sites.list) && sites.pendingAfter === sites.pendingBefore - 1
@@ -1384,6 +1399,10 @@ async function tests(page) {
     check('local de aplicação: no Careportal, o campo aparece com insulina e a dose leva o local no registro e nas notas',
         sites.hiddenEmpty && sites.shown && /Gravado/.test(sites.careSaved) && sites.cleared
         && own?.insulin === 2 && own.notes === 'Local da aplicação: Abdômen, esquerda, abaixo do umbigo · teste do local', JSON.stringify({ own, careSaved: sites.careSaved }));
+    check('local do sensor: marcado no mapa, vai numa nota, sai da sugestão e não pode ser escolhido para a dose',
+        /Onde/.test(sites.sensor.ask) && sites.sensor.off && sites.sensor.closed && /^Sensor: Abdômen, esquerda, acima do umbigo · /.test(sites.sensor.text)
+        && sites.sensor.shown.join() === 'abd-ul' && !/esquerda, acima/.test(sites.sensor.suggest) && sites.sensor.disabled === 'true' && !sites.sensor.picked && /O sensor está aqui/.test(sites.sensor.hint)
+        && sensorMark?.sensorSite === 'abd-ul' && sensorMark.eventType === 'Note' && sensorMark.notes === 'Local do sensor: Abdômen, esquerda, acima do umbigo', JSON.stringify({ sensor: sites.sensor, sensorMark }));
     // Horário do registro: acompanha o relógio; "−30 min" grava meia hora atrás; futuro não grava
     const past = await page.eval(`${CONNECT(NS, false, CARE_TOKEN)} $('nav-careportal').click(); await wait(800);
         const follows = $('treat-time').value.length === 16 && !$('treat-time-hint').checkVisibility();
@@ -1456,7 +1475,7 @@ async function tests(page) {
         mealTime.shown && Number(mealTime.carbs) > 0 && /há 1 h/.test(mealTime.hint) && mealTime.counterReset, JSON.stringify(mealTime));
     // apaga o que o teste gravou: o servidor simulado devolve as gravações nas consultas por período
     const secretHash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(SECRET))), b => b.toString(16).padStart(2, '0')).join('');
-    for (const t of [link, own].filter(Boolean)) await fetch(`${NS}/api/v1/treatments/${t._id}`, { method: 'DELETE', headers: { 'api-secret': secretHash } });
+    for (const t of [link, own, sensorMark].filter(Boolean)) await fetch(`${NS}/api/v1/treatments/${t._id}`, { method: 'DELETE', headers: { 'api-secret': secretHash } });
     const sitesReadOnly = await page.eval(`${CONNECT(NS, false)} $('nav-careportal').click();
         for (let i = 0; i < 80 && !document.querySelector('#sites-pending-list button'); i++) await wait(100);
         const buttons = [...document.querySelectorAll('#sites-pending-list button')];
