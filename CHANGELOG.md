@@ -4,7 +4,11 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
-## Próxima versão
+## 0.020 — 26/12/2026
+
+O café da manhã a partir das 05:00 não exclui mais a noite de "Madrugada e basal", e o gráfico do Diário fica sem os locais de aplicação.
+
+### Tempo real, Diário e Relatório
 
 - **Glucy pelo nome:** o app assina "JugglucoNG" (o nome antigo) no Nightscout; a página passa a mostrar "Glucy", e o aviso de bateria diz que é a do celular: "O celular com o Glucy está com 17% de bateria".
 - **Madrugada e basal com café cedo:** comida ou bolus a partir das 05:00 conta como café da manhã e encerra a análise daquela noite, em vez de deixá-la de fora. O cartão ganha a **subida da manhã**: em quantas manhãs a glicose subiu 20 mg/dL ou mais das 03:00 até o primeiro registro (no máximo 10:00).
