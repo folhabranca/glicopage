@@ -1,6 +1,6 @@
 // tests/today.test.js
 import assert from 'node:assert/strict';
-import { todaySummary, ago, readingFreshness, insulinOnBoard, carbsOnBoard, sensorCarbsOnBoard, sensorCobCurve, cobCurve, glucoseToday, bolusSeries, insulinActedFraction, peakOf, currentActionWindow, pendingActionWindows, doseActionWindows, mergeSpans, carbEffect } from '../app/js/today.js';
+import { todaySummary, ago, readingFreshness, insulinOnBoard, carbsOnBoard, sensorCarbsOnBoard, sensorCobCurve, cobCurve, glucoseToday, bolusSeries, insulinActedFraction, peakOf, currentActionWindow, pendingActionWindows, attentionWindows, attentionSpan, ATTENTION_START_MIN, doseActionWindows, mergeSpans, carbEffect } from '../app/js/today.js';
 
 const MIN = 60 * 1000;
 const NOW = Date.UTC(2026, 10, 1, 15, 0);
@@ -96,21 +96,22 @@ Deno.test('insulina ativa: sem nenhuma fonte, não inventa zero', () => {
     assert.deepEqual(insulinOnBoard({ fromServer: null, deviceStatus: null, treatments: null, dia: 3, now: NOW }), { iob: null, source: null });
 });
 
-// Curva exponencial do AAPS/Trio (oref): pico em 75 min (rápida) ou 55 min (ultrarrápida)
-Deno.test('insulina ativa: ultrarrápida, 4 U há 2 h com DIA 5 h deixam ~1,15 U', () => {
+// Curva exponencial do AAPS/Trio (oref), com o pico em 75 min nas duas (na ultrarrápida, o AAPS usa 55)
+Deno.test('insulina ativa: ultrarrápida, 4 U há 2 h com DIA 5 h deixam ~1,64 U', () => {
     const treatments = [{ insulin: 4, created_at: at(NOW - 120 * MIN) }];
     const r = insulinOnBoard({ fromServer: 3.06, deviceStatus: [], treatments, dia: 5, curve: 'ultra', now: NOW });
     assert.equal(r.source, 'ultra');
     assert.equal(r.dia, 5);
-    assert.ok(Math.abs(r.iob - 1.152) < 0.02, `iob ${r.iob}`);
+    assert.ok(Math.abs(r.iob - 1.64) < 0.02, `iob ${r.iob}`);
 });
 
-Deno.test('insulina ativa: a rápida age mais devagar que a ultrarrápida', () => {
+Deno.test('insulina ativa: o pico padrão da ultrarrápida é 75 min; com 55 (o do AAPS), a insulina acaba mais cedo', () => {
     const treatments = [{ insulin: 4, created_at: at(NOW - 120 * MIN) }];
-    const rapid = insulinOnBoard({ fromServer: null, treatments, dia: 5, curve: 'rapid', now: NOW });
-    const ultra = insulinOnBoard({ fromServer: null, treatments, dia: 5, curve: 'ultra', now: NOW });
-    assert.equal(rapid.source, 'rapid');
-    assert.ok(rapid.iob > ultra.iob, `${rapid.iob} > ${ultra.iob}`);
+    const iob = (curve, peak) => insulinOnBoard({ fromServer: null, treatments, dia: 5, curve, peak, now: NOW }).iob;
+    assert.equal(peakOf('ultra'), 75);
+    assert.equal(iob('ultra'), iob('ultra', 75));
+    assert.ok(Math.abs(iob('ultra', 55) - 1.152) < 0.02);
+    assert.ok(iob('ultra') > iob('ultra', 55));
 });
 
 Deno.test('insulina ativa: curva exponencial começa cheia e zera na DIA; DIA menor que 5 h vira 5 h', () => {
@@ -300,7 +301,7 @@ Deno.test('curva dos bolus: uma camada por dose (microbolus juntos), a soma é a
 
 Deno.test('curva dos bolus: a ação de uma dose tem pico na hora certa e soma a dose ao longo da DIA', () => {
     const one = [{ eventType: 'Correction Bolus', insulin: 4, created_at: at(NOW) }];
-    for (const [curve, peak] of [['ultra', 55], ['rapid', 75], ['nightscout', 125]]) {
+    for (const [curve, peak] of [['ultra', 75], ['rapid', 75], ['nightscout', 125]]) {
         const s = bolusSeries({ treatments: one, from: NOW, to: NOW + 5 * 60 * MIN, dia: 5, curve, stepMin: 1 });
         const act = s.layers[0].activity; // U/h
         const peakAt = (s.times[act.indexOf(Math.max(...act))] - NOW) / MIN;
@@ -332,10 +333,10 @@ Deno.test('insulinActedFraction segue a curva e a DIA dos bolus do gráfico', ()
         assert.ok(Math.abs(acted(60) - (1 - iob[12] / iob[0])) < 1e-9, curve);
         assert.ok(acted(30) < acted(60) && acted(60) < acted(90), curve);
     }
-    // a ultrarrápida age mais cedo que a rápida
-    const rapid = insulinActedFraction({ treatments, dia: 5, curve: 'rapid', now });
+    // com o pico mais cedo, age mais cedo
     const ultra = insulinActedFraction({ treatments, dia: 5, curve: 'ultra', now });
-    assert.ok(ultra(60) > rapid(60));
+    const early = insulinActedFraction({ treatments, dia: 5, curve: 'ultra', peak: 55, now });
+    assert.ok(early(60) > ultra(60));
     // sem bolus agindo agora: não há curva para dar
     assert.equal(insulinActedFraction({ treatments: [], dia: 4, now }), null);
     assert.equal(insulinActedFraction({ treatments: [{ insulin: 2, created_at: at(600) }], dia: 4, now }), null);
@@ -344,25 +345,25 @@ Deno.test('insulinActedFraction segue a curva e a DIA dos bolus do gráfico', ()
 Deno.test('pico configurável: muda a curva exponencial, fica entre 35 e 120 min e não vale para a do Nightscout', () => {
     const treatments = [{ insulin: 4, created_at: at(NOW - 60 * MIN) }];
     const base = insulinOnBoard({ fromServer: null, treatments, dia: 5, curve: 'ultra', now: NOW });
-    const later = insulinOnBoard({ fromServer: null, treatments, dia: 5, curve: 'ultra', peak: 75, now: NOW });
-    assert.equal(base.peak, 55);
-    assert.equal(later.peak, 75);
+    const later = insulinOnBoard({ fromServer: null, treatments, dia: 5, curve: 'ultra', peak: 90, now: NOW });
+    assert.equal(base.peak, 75);
+    assert.equal(later.peak, 90);
     assert.ok(later.iob > base.iob); // pico mais tarde: ainda falta mais insulina agir
-    assert.equal(peakOf('ultra', 20), 55);
-    assert.equal(peakOf('ultra', 200), 55);
+    assert.equal(peakOf('ultra', 20), 75);
+    assert.equal(peakOf('ultra', 200), 75);
     assert.equal(peakOf('ultra', '70'), 70);
     assert.equal(peakOf('nightscout', 70), undefined);
     const rapid75 = insulinOnBoard({ fromServer: null, treatments, dia: 5, curve: 'rapid', now: NOW });
-    assert.equal(later.iob, rapid75.iob); // Fiasp com pico 75 = curva rápida
+    assert.equal(base.iob, rapid75.iob); // com o mesmo pico, a mesma curva
 });
 
 Deno.test('fases de ação forte: a atual, a próxima ou a última; só as que não terminaram', () => {
     const meals = [{ insulin: 4, created_at: at(NOW) }, { insulin: 5, created_at: at(NOW + 5 * 60 * MIN) }];
     const ws = doseActionWindows({ treatments: meals, from: NOW, to: NOW + 12 * 60 * MIN, dia: 5, curve: 'ultra' });
     assert.equal(ws.length, 2);
-    assert.equal((ws[0].peakAt - NOW) / MIN, 55);
-    assert.equal((ws[0].from - NOW) / MIN, 21);
-    assert.equal((ws[0].to - NOW) / MIN, 111);
+    assert.equal((ws[0].peakAt - NOW) / MIN, 75);
+    assert.equal((ws[0].from - NOW) / MIN, 29);
+    assert.equal((ws[0].to - NOW) / MIN, 147);
     assert.equal(currentActionWindow(ws, NOW + 30 * MIN), ws[0]);
     assert.equal(currentActionWindow(ws, NOW + 3 * 60 * MIN), ws[1]); // entre as duas: a próxima
     assert.equal(currentActionWindow(ws, NOW + 11 * 60 * MIN), ws[1]); // depois: a última
@@ -398,24 +399,24 @@ Deno.test('doseActionWindows: uma fase forte por dose, a distâncias fixas do bo
     ];
     const ws = doseActionWindows({ treatments: doses, from: NOW, to: NOW + 12 * 60 * MIN, dia: 5, curve: 'ultra' });
     assert.equal(ws.length, 3);
-    // a forma não depende das unidades: a mesma fase da dose isolada no teste de actionWindows (21–111, pico 55)
+    // a forma não depende das unidades: a mesma fase da dose isolada no teste de actionWindows (29–147, pico 75)
     for (const [i, start] of [[0, 0], [1, 40], [2, 480]]) {
-        assert.equal((ws[i].peakAt - NOW) / MIN, start + 55);
-        assert.equal((ws[i].from - NOW) / MIN, start + 21);
-        assert.equal((ws[i].to - NOW) / MIN, start + 111);
+        assert.equal((ws[i].peakAt - NOW) / MIN, start + 75);
+        assert.equal((ws[i].from - NOW) / MIN, start + 29);
+        assert.equal((ws[i].to - NOW) / MIN, start + 147);
     }
     assert.equal(ws[1].insulin, 1);
     // pico ajustável
-    assert.equal((doseActionWindows({ treatments: doses.slice(0, 1), from: NOW, to: NOW + 6 * 60 * MIN, dia: 5, curve: 'ultra', peak: 75 })[0].peakAt - NOW) / MIN, 75);
+    assert.equal((doseActionWindows({ treatments: doses.slice(0, 1), from: NOW, to: NOW + 6 * 60 * MIN, dia: 5, curve: 'ultra', peak: 90 })[0].peakAt - NOW) / MIN, 90);
     // fica enquanto a fase forte aparece no período, mesmo com o pico fora dele; sai quando a fase já terminou ou a dose é depois
     const one = (from, to) => doseActionWindows({ treatments: doses.slice(0, 1), from: NOW + from * MIN, to: NOW + to * MIN, dia: 5, curve: 'ultra' }).length;
-    assert.equal(one(0, 30), 1); // pico (55 min) depois do fim
-    assert.equal(one(60, 300), 1); // pico antes do começo, fase até 111 min
-    assert.equal(one(112, 300), 0);
+    assert.equal(one(0, 30), 1); // pico (75 min) depois do fim
+    assert.equal(one(80, 300), 1); // pico antes do começo, fase até 147 min
+    assert.equal(one(148, 300), 0);
     assert.equal(one(-60, -1), 0);
     assert.deepEqual(doseActionWindows({ treatments: null, from: NOW, to: NOW + MIN, dia: 5 }), []);
     // as duas primeiras se sobrepõem: um retângulo só
-    assert.deepEqual(mergeSpans(ws).map(sp => [(sp.from - NOW) / MIN, (sp.to - NOW) / MIN]), [[21, 151], [501, 591]]);
+    assert.deepEqual(mergeSpans(ws).map(sp => [(sp.from - NOW) / MIN, (sp.to - NOW) / MIN]), [[29, 187], [509, 627]]);
     assert.deepEqual(mergeSpans([]), []);
 });
 
@@ -503,4 +504,28 @@ Deno.test('carbEffect pelo sensor: a subida que o sensor já mostra continua, di
     assert.ok(up(5) > 4 && up(5) <= 6, String(up(5)));      // quase os 6 mg/dL dos últimos 5 min
     assert.ok(up(30) > still(30));
     assert.ok(up(10) - up(5) < up(5));                      // o ritmo diminui
+});
+
+Deno.test('fique atento: de quando a insulina começa a agir para a pessoa (45 min) até o fim da ação forte; doses próximas num período só', () => {
+    const doses = [{ insulin: 4, created_at: at(NOW) }, { insulin: 2, created_at: at(NOW + 40 * MIN) }, { insulin: 3, created_at: at(NOW + 6 * 60 * MIN) }];
+    const ws = doseActionWindows({ treatments: doses, from: NOW, to: NOW + 12 * 60 * MIN, dia: 5, curve: 'ultra' });
+    const min = sp => sp && [(sp.from - NOW) / MIN, (sp.to - NOW) / MIN];
+    assert.equal(ATTENTION_START_MIN, 45);
+    const list = attentionWindows(ws);
+    assert.deepEqual(list.map(min), [[45, 147], [85, 187], [405, 507]]);
+    assert.equal(list[0].peakAt, ws[0].peakAt); // o começo não muda a curva nem o pico
+    // antes, durante e entre os períodos; depois do último, nada
+    assert.deepEqual(min(attentionSpan(list, NOW + 10 * MIN)), [45, 187]);
+    assert.deepEqual(min(attentionSpan(list, NOW + 187 * MIN)), [45, 187]);
+    assert.deepEqual(min(attentionSpan(list, NOW + 188 * MIN)), [405, 507]);
+    assert.equal(attentionSpan(list, NOW + 508 * MIN), null);
+    assert.equal(attentionSpan([], NOW), null);
+    // começo escolhido pela pessoa; fora de 15 a 90 min, vale o padrão
+    assert.deepEqual(min(attentionWindows(ws, 30)[0]), [30, 147]);
+    assert.deepEqual(min(attentionWindows(ws, 5)[0]), [45, 147]);
+    assert.deepEqual(min(attentionWindows(ws, null)[0]), [45, 147]);
+    // nunca começa depois do fim (pico bem cedo e começo tarde)
+    const early = doseActionWindows({ treatments: doses.slice(0, 1), from: NOW, to: NOW + MIN, dia: 5, curve: 'ultra', peak: 35 });
+    const [w] = attentionWindows(early, 90);
+    assert.ok(w.from <= w.to);
 });

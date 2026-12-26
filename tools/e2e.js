@@ -1004,28 +1004,34 @@ async function tests(page) {
         $('iob-curve-toggle').click(); await wait(200);
         const input = $('iob-peak');
         const r = { shown: $('iob-peak-field').checkVisibility(), initial: input.value };
-        input.value = '75'; input.dispatchEvent(new Event('change')); await wait(800);
+        input.value = '90'; input.dispatchEvent(new Event('change')); await wait(800);
         r.source = $('iob-source').textContent; r.iob = $('iob').textContent; r.stillOpen = $('iob-curve').checkVisibility();
         r.note = $('live-insulin-chart').getAttribute('aria-label');
         r.bands = Chart.getChart($('live-insulin-chart'))?.config.plugins.some(p => p.id === 'actionBands');
         r.glucoseBands = Chart.getChart($('forecast-chart'))?.config.plugins.some(p => p.id === 'glucoseActionMarks');
-        r.glucoseNote = $('forecast-chart').getAttribute('aria-label');
+        // o período de atenção: a linha acima do gráfico, e o começo escolhido pela pessoa
+        const line = () => ($('attention-line').checkVisibility() ? $('attention-text').textContent : null);
+        const start = $('attention-start');
+        r.attention = line(); r.start = start.value;
+        start.value = '80'; start.dispatchEvent(new Event('change')); await wait(800);
+        r.attentionLater = line(); r.iobLater = $('iob').textContent;
         return r;`);
     await page.send('Page.reload');
     await sleep(500);
     const peakReloaded = await page.eval(`${iobState.replace(/return [\s\S]*$/, '')}
-        const r = { source: $('iob-source').textContent, value: $('iob-peak').value };
+        const r = { source: $('iob-source').textContent, value: $('iob-peak').value, start: $('attention-start').value };
         $('iob-curve-toggle').click(); await wait(200);
-        $('iob-peak').value = '55'; $('iob-peak').dispatchEvent(new Event('change')); await wait(800);
-        r.back = $('iob-source').textContent; r.saved = Object.keys(localStorage).filter(k => k.startsWith('glc.peak:')).length;
+        $('attention-start').value = '45'; $('attention-start').dispatchEvent(new Event('change')); await wait(300);
+        $('iob-peak').value = '75'; $('iob-peak').dispatchEvent(new Event('change')); await wait(800);
+        r.back = $('iob-source').textContent; r.saved = Object.keys(localStorage).filter(k => k.startsWith('glc.peak:') || k.startsWith('glc.attention:')).length;
         $('iob-curve-toggle').click(); await wait(200);
         return r;`);
-    check('pico da ação: campo nas curvas rápidas (padrão 55 min na Fiasp), muda a IOB, fase forte no gráfico da insulina e, por dose e até terminar, no da glicose, fica ao recarregar; voltar ao padrão apaga',
-        peak.shown && peak.initial === '55' && peak.source === 'Fiasp/Lyumjev · pico 75 min · DIA 5 h' && peak.iob !== iobReloaded.iob && peak.stillOpen
+    check('pico da ação: campo nas curvas rápidas (padrão 75 min na Fiasp), muda a IOB, fase forte no gráfico da insulina, e na glicose a faixa e a linha "Fique atento", com o começo ajustável (que não muda a IOB); fica ao recarregar; voltar ao padrão apaga',
+        peak.shown && peak.initial === '75' && peak.source === 'Fiasp/Lyumjev · pico 90 min · DIA 5 h' && peak.iob !== iobReloaded.iob && peak.stillOpen
         && peak.bands && peak.glucoseBands
-        // na glicose, uma fase por dose, só até terminar: às 15:00 com pico 75, só o bolus de 1 U das 14:00 (forte 14:3x–16:xx)
-        && /Ação forte da insulina: 14:\d\d às 1[56]:\d\d \(pico 15:15\)\.$/.test(peak.glucoseNote) && /Ação forte (agora|prevista|terminou)/.test(peak.note) && /pico (às|foi às) \d\d:\d\d/.test(peak.note)
-        && peakReloaded.source === peak.source && peakReloaded.value === '75' && peakReloaded.back === iobUltra.source && peakReloaded.saved === 0,
+        // às 15:00 com pico 90, só o bolus de 1 U das 14:00: de 45 min (já começou) ou 80 min depois até o fim da ação forte (170 min)
+        && peak.start === '45' && peak.attention === 'Fique atento até 16:50' && peak.attentionLater === 'Fique atento das 15:20 às 16:50' && peak.iobLater === peak.iob && /Ação forte (agora|prevista|terminou)/.test(peak.note) && /pico (às|foi às) \d\d:\d\d/.test(peak.note)
+        && peakReloaded.source === peak.source && peakReloaded.value === '90' && peakReloaded.start === '80' && peakReloaded.back === iobUltra.source && peakReloaded.saved === 0,
         JSON.stringify({ peak, peakReloaded }));
     await page.eval(`$('iob-curve-toggle').click(); await wait(200); document.querySelector('input[name="iob-curve"][value="nightscout"]').click(); await wait(500);`);
     const iobBack = await page.eval(`return { iob: $('iob').textContent, source: $('iob-source').textContent, cob: $('cob').textContent, cobSource: $('cob-source').textContent };`);

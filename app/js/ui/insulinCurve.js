@@ -1,7 +1,7 @@
 // Escolhas do Tempo real, salvas por Nightscout: a curva da insulina ativa e o jeito de calcular
 // os carboidratos ativos (pelo tempo, como o Nightscout, ou pelo sensor, como o AAPS); e as linhas
 // que dizem de onde vieram IOB e COB. O cálculo fica em today.js.
-import { CURVES, PEAK_RANGE, peakOf } from '../today.js';
+import { ATTENTION_RANGE, ATTENTION_START_MIN, CURVES, PEAK_RANGE, attentionStart, peakOf } from '../today.js';
 import { $, local, setText, show } from '../dom.js';
 import { state, redrawAll } from '../state.js';
 import { t } from '../i18n.js';
@@ -13,6 +13,7 @@ const baseUrl = () => state.client?.baseUrl ?? state.previewUrl ?? null;
 const storageKey = baseUrl => `glc.insulin:${baseUrl}`;
 const cobKey = baseUrl => `glc.cob:${baseUrl}`;
 const peakKey = (baseUrl, curve) => `glc.peak:${baseUrl}:${curve}`;
+const attentionKey = baseUrl => `glc.attention:${baseUrl}`;
 const COB_MODES = ['time', 'sensor'];
 const cobListeners = new Set();
 
@@ -36,6 +37,10 @@ export function curveOptions() {
     const curve = insulinCurve();
     return { curve, peak: insulinPeak(curve) };
 }
+
+// Quando a pessoa costuma ver a insulina começar a agir (min depois do bolus): só para a faixa e a
+// linha "Fique atento" do gráfico da glicose
+export const attentionMinutes = () => attentionStart(baseUrl() ? local.get(attentionKey(baseUrl())) : null);
 
 // 'time' (como o Nightscout), 'sensor' (como o AAPS) ou null: ainda não escolhido (sem padrão,
 // como a curva da insulina)
@@ -62,6 +67,7 @@ export function forgetInsulinCurve(baseUrl) {
     if (!baseUrl) return;
     local.remove(storageKey(baseUrl));
     local.remove(cobKey(baseUrl));
+    local.remove(attentionKey(baseUrl));
     for (const curve of Object.keys(CURVES)) local.remove(peakKey(baseUrl, curve));
 }
 
@@ -70,12 +76,15 @@ const peakNote = active => (active.peak && active.peak !== CURVES[active.source]
 // número como veio (sem casas fixas), com o separador decimal do idioma
 
 function renderPeakField(curve) {
+    show('attention-field', curve !== null);
+    const start = $('attention-start');
+    if (start && document.activeElement !== start) start.value = String(attentionMinutes());
     const own = CURVES[curve]?.peak;
     show('iob-peak-field', Boolean(own));
     if (!own) return;
     const input = $('iob-peak');
     if (document.activeElement !== input) input.value = String(peakOf(curve, insulinPeak(curve)));
-    setText('iob-peak-note', t('curve.peakDefault', { min: own }));
+    setText('iob-peak-note', curve === 'ultra' ? t('curve.peakDefaultUltra', { min: own }) : t('curve.peakDefault', { min: own }));
 }
 
 // `active`: resultado de insulinOnBoard; `profileDia`: DIA do perfil (null quando ele não diz)
@@ -165,6 +174,15 @@ export function initInsulinCurve() {
         if (!(value >= PEAK_RANGE.min && value <= PEAK_RANGE.max) || value === CURVES[curve].peak) local.remove(key);
         else local.set(key, String(value));
         event.target.value = String(peakOf(curve, insulinPeak(curve)));
+        redrawAll();
+    });
+    $('attention-start')?.addEventListener('change', event => {
+        if (!state.client) return;
+        const value = Math.round(Number(event.target.value));
+        const key = attentionKey(state.client.baseUrl);
+        if (!(value >= ATTENTION_RANGE.min && value <= ATTENTION_RANGE.max) || value === ATTENTION_START_MIN) local.remove(key);
+        else local.set(key, String(value));
+        event.target.value = String(attentionMinutes());
         redrawAll();
     });
     for (const input of document.querySelectorAll('input[name="iob-curve"]')) {

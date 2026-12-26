@@ -9,8 +9,8 @@ import { state } from '../state.js';
 import { replaceChart, pointColor, zonesPlugin, axisTitle, hourLabels, isNarrow, readoutTooltip, timedTooltip, timeCursor } from './charts.js';
 import { withAlpha } from '../palette.js';
 import { chartWindow, windowStart, liveRange, treatmentMarkers, markerGroups, tickStepMinutes, liveHours, gapLimit, withGaps } from '../liveChart.js';
-import { ago, bolusSeries, currentActionWindow, pendingActionWindows, doseActionWindows, mergeSpans, CURVES } from '../today.js';
-import { curveOptions } from './insulinCurve.js';
+import { ago, attentionSpan, attentionWindows, bolusSeries, currentActionWindow, pendingActionWindows, doseActionWindows, CURVES } from '../today.js';
+import { attentionMinutes, curveOptions } from './insulinCurve.js';
 import { t, K } from '../i18n.js';
 
 // Cor de uma faixa glicêmica no tema atual (tokens CSS)
@@ -233,10 +233,11 @@ export function renderForecast(last) {
     const now = Date.now();
     // Uma fase forte por dose, nos dois gráficos. Pela soma das doses, uma dose nova logo depois do
     // pico da anterior alongava a fase forte dela e ficava sem pico próprio. No da insulina, todas as
-    // fases, com o pico marcado na curva somada; no da glicose, só do bolus até o fim da ação forte.
+    // fases, com o pico marcado na curva somada; no da glicose, o período de atenção, até terminar.
     const doses = curve === null ? [] : doseActionWindows({ treatments: last.treatments, from: xRange.min, to: xRange.max, dia: last.profile?.dia, curve, peak });
     const windows = insulin.layers.length ? doses.map(w => ({ ...w, peak: valueAt(activity, w.peakAt) })) : [];
-    const pending = pendingActionWindows(doses, now);
+    const attention = pendingActionWindows(attentionWindows(doses, attentionMinutes()), now);
+    renderAttention(attention, now);
 
     // Valores do ponto sob o mouse ou o dedo (dica no computador, linha acima do gráfico no celular)
     const tipTitle = items => (!items.length ? '' : items[0].raw.x > Date.now() ? t('live.predicted', { time: time(items[0].raw.x) }) : time(items[0].raw.x));
@@ -305,10 +306,10 @@ export function renderForecast(last) {
                 }
             }
         },
-        plugins: [zonesPlugin('targetBandForecast', 8, { label: !narrow() }), glucoseActionMarks(pending, theme.series2, now), bolusLines(bolus), markerLabels(markerGroups(markers)), timeCursor]
+        plugins: [zonesPlugin('targetBandForecast', 8, { label: !narrow() }), glucoseActionMarks(attention, theme.series2), bolusLines(bolus), markerLabels(markerGroups(markers)), timeCursor]
     });
     const counts = { hours, bolus: t('day.ariaBolus', { count: bolus.length }), carbs: t('day.ariaCarbs', { count: carbs.length }) };
-    $('forecast-chart')?.setAttribute('aria-label', `${staleData ? t('live.aria', counts) : t('live.ariaProjection', counts)} ${doseNote(pending)}`.trim());
+    $('forecast-chart')?.setAttribute('aria-label', staleData ? t('live.aria', counts) : t('live.ariaProjection', counts));
     renderInsulinChart(insulin, curve, hours, xRange, windows, now, Array.isArray(last.treatments));
 
     // Embaixo do gráfico, uma linha só (a fonte, o valor no fim da projeção e a faixa provável); como
@@ -511,85 +512,34 @@ const actionBands = (windows, color, now) => ({
     }
 });
 
-// A fase forte de cada dose no gráfico da glicose, onde se vê o efeito, só enquanto não termina
-// (recebe as pendentes, de doseActionWindows + pendingActionWindows). Retângulo claro cobrindo a
-// fase forte de cada dose e uma linha tracejada vertical no pico de
-// cada dose, com "pico HH:MM" embaixo (rótulos que se encostariam ficam de fora). Os retângulos se
-// somam onde se sobrepõem; o trecho contínuo da dose que interessa agora leva o intervalo no alto. O tracejado é mais longo e mais fino que o da
-// linha do bolus, para não confundir as duas.
-export const glucoseActionMarks = (windows, color, now) => ({
+// O período de atenção de cada dose no gráfico da glicose, onde se vê o efeito, só enquanto não termina
+// (recebe as pendentes, de attentionWindows + pendingActionWindows): uma faixa clara por dose, de quando
+// a insulina começa a agir para a pessoa até o fim da ação forte. Onde se sobrepõem, as camadas somam e a
+// cor fica mais forte (mais insulina agindo ao mesmo tempo). Sem texto: no celular, os rótulos das doses
+// o cobriam. O horário vai na linha acima do gráfico (renderAttention), e o pico, no gráfico da insulina.
+export const glucoseActionMarks = (windows, color) => ({
     id: 'glucoseActionMarks',
     beforeDatasetsDraw(chart) {
-        if (!windows.length) return;
         const { ctx, chartArea: area, scales: { x } } = chart;
-        const theme = chartTheme();
-        const hm = ms => state.clock.timeLabel(ms);
         const clip = ms => Math.min(area.right, Math.max(area.left, x.getPixelForValue(ms)));
-        const tag = (text, tx, ty) => {
-            const width = ctx.measureText(text).width;
-            ctx.fillStyle = withAlpha(theme.surface, 0.85);
-            ctx.fillRect(tx - 3, ty - 2, width + 6, 14);
-            ctx.fillStyle = color;
-            ctx.fillText(text, tx, ty);
-            return width;
-        };
         ctx.save();
-        // um retângulo translúcido por dose: onde as fases se sobrepõem, as camadas somam e a cor
-        // fica mais forte (mais insulina agindo ao mesmo tempo)
         ctx.fillStyle = withAlpha(color, 0.15);
         for (const w of windows) {
             const left = clip(w.from), right = clip(w.to);
             if (right > left) ctx.fillRect(left, area.top, right - left, area.bottom - area.top);
         }
-        const spans = mergeSpans(windows);
-        ctx.strokeStyle = withAlpha(color, 0.85);
-        ctx.lineWidth = 1.25;
-        ctx.setLineDash([7, 4]);
-        for (const w of windows) {
-            const px = x.getPixelForValue(w.peakAt);
-            if (px < area.left || px > area.right) continue;
-            ctx.beginPath();
-            ctx.moveTo(px, area.top);
-            ctx.lineTo(px, area.bottom);
-            ctx.stroke();
-        }
-        ctx.setLineDash([]);
-        ctx.font = `600 10px ${getComputedStyle(document.body).fontFamily}`;
-        ctx.textBaseline = 'top';
-        ctx.textAlign = 'left';
-        // embaixo, o horário de cada pico
-        let free = -Infinity;
-        for (const w of windows) {
-            const px = x.getPixelForValue(w.peakAt);
-            if (px < area.left || px > area.right) continue;
-            const text = t('live.peak', { time: hm(w.peakAt) });
-            const width = ctx.measureText(text).width;
-            const tx = Math.max(area.left + 4, Math.min(area.right - width - 4, px - width / 2));
-            if (tx < free) continue;
-            tag(text, tx, area.bottom - 16);
-            free = tx + width + 10;
-        }
-        // no alto, o intervalo forte do retângulo da dose que interessa agora
-        const main = currentActionWindow(windows, now);
-        const span = main && spans.find(sp => sp.from <= main.from && sp.to >= main.to);
-        if (span) {
-            const text = t('live.strongInsulin', { from: hm(span.from), to: hm(span.to) });
-            const width = ctx.measureText(text).width;
-            tag(text, Math.max(area.left + 4, Math.min(area.right - width - 4, clip(span.from) + 4)), area.top + 5);
-        }
         ctx.restore();
     }
 });
 
-// Para leitor de tela, no gráfico da glicose: cada intervalo forte (doses próximas juntas) e os picos dele
-function doseNote(windows) {
-    if (!windows.length) return '';
-    const hm = ms => state.clock.timeLabel(ms);
-    const parts = mergeSpans(windows).map(span => {
-        const peaks = windows.filter(w => w.peakAt >= span.from && w.peakAt <= span.to).map(w => hm(w.peakAt));
-        return t('live.doseSpan', { from: hm(span.from), to: hm(span.to), peaks: t('live.peaks', { count: peaks.length, times: peaks.join(', ') }) });
-    });
-    return t('live.doseNote', { spans: parts.join('; ') });
+// Linha acima do gráfico da glicose: até quando ficar atento ou, antes de a insulina começar a agir, de
+// quando a quando. Doses próximas contam como um período só; sem nenhum pela frente, a linha some.
+function renderAttention(windows, now) {
+    const span = attentionSpan(windows, now);
+    show('attention-line', span !== null);
+    if (!span) return;
+    const from = state.clock.timeLabel(span.from), to = state.clock.timeLabel(span.to);
+    setText('attention-text', span.from <= now ? t('live.attentionNow', { to }) : t('live.attentionNext', { from, to }));
 }
 
 // Aviso no meio de um gráfico vazio

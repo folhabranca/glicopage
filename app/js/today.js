@@ -70,10 +70,12 @@ export const CURVES = {
     // short: o nome curto, para traduzir com t() na hora de mostrar
     nightscout: {},
     rapid: { short: K('curve.rapidShort'), peak: 75 },
-    ultra: { short: K('curve.ultraShort'), peak: 55 }
+    ultra: { short: K('curve.ultraShort'), peak: 75 }
 };
 // Pico da ação (min) escolhido pela pessoa, nas curvas exponenciais: o padrão da curva é o do AAPS
-// (75 e 55 min), mas muita gente percebe a Fiasp mais tarde (o AAPS tem o "Free-Peak" para isso)
+// na rápida (75 min). Na ultrarrápida, o AAPS usa 55 min, perto do pico da insulina no sangue; o do efeito,
+// que é o que a IOB precisa, vem depois: a bula da Fiasp mede 91, 122 e 133 min (0,1, 0,2 e 0,4 U/kg).
+// Com 75 min e DIA de 5 h, o que falta agir fica a até 5 pontos da curva da bula para 0,1 U/kg
 export const PEAK_RANGE = Object.freeze({ min: 35, max: 120 });
 export function peakOf(curve, peak) {
     const own = CURVES[curve]?.peak;
@@ -563,6 +565,21 @@ export function mergeSpans(windows) {
 export function pendingActionWindows(windows, now) {
     return windows.filter(w => w.to >= now);
 }
+
+// Período de atenção de cada dose, no gráfico da glicose: de quando a pessoa costuma ver a insulina
+// começar a agir (`startMin` depois do bolus) até o fim da ação forte. O começo é uma observação dela,
+// não o pico: não entra em nenhuma conta. Fora dos limites, vale o padrão.
+export const ATTENTION_START_MIN = 45;
+export const ATTENTION_RANGE = Object.freeze({ min: 15, max: 90 });
+export function attentionStart(minutes) {
+    const m = Math.round(Number(minutes));
+    return m >= ATTENTION_RANGE.min && m <= ATTENTION_RANGE.max ? m : ATTENTION_START_MIN;
+}
+export const attentionWindows = (windows, startMin = null) =>
+    windows.map(w => ({ ...w, from: Math.min(w.to, w.at + attentionStart(startMin) * 60000) }));
+
+// O período de atenção que vale agora (doses próximas juntas) ou o próximo; null se todos terminaram
+export const attentionSpan = (windows, now) => mergeSpans(windows).find(span => span.to >= now) ?? null;
 
 // A fase que interessa agora: a que está acontecendo, senão a próxima, senão a última que passou
 export function currentActionWindow(windows, now) {
