@@ -6,6 +6,7 @@ import { describeLoopReason } from '../loopReason.js';
 import { ago } from '../today.js';
 import { deviceAges, ageText } from '../ages.js';
 import { dec } from '../units.js';
+import { appLabel, isGlucyName } from '../treatment.js';
 import { t } from '../i18n.js';
 
 // Um problema do servidor numa frase: tom (warn, bad) e texto. Sem problemas, a manchete diz
@@ -20,7 +21,7 @@ export function renderDevices(data, lines) {
     for (const item of data || []) {
         const battery = item.uploader?.battery ?? item.pump?.battery?.percent;
         if (battery === undefined) continue;
-        const name = item.device || t('devices.unnamed');
+        const name = appLabel(item.device) || t('devices.unnamed');
         if (!latest.has(name)) latest.set(name, { item, battery: parseInt(battery, 10), isPump: item.uploader?.battery === undefined });
     }
 
@@ -35,7 +36,8 @@ export function renderDevices(data, lines) {
         let tone = 'tone-ok';
         if (battery < 15) tone = 'tone-bad';
         else if (battery < 35) tone = 'tone-warn';
-        if (battery < 25) lines.push(note('warn', t('devices.lowBattery', { name, pct: battery })));
+        // O Glucy assina com o nome do app, e não do aparelho: a frase diz que a bateria é a do celular
+        if (battery < 25) lines.push(note('warn', isGlucyName(name) ? t('devices.lowBatteryApp', { name, pct: battery }) : t('devices.lowBattery', { name, pct: battery })));
         const sent = Date.parse(item.created_at) || Number(item.mills) || Date.now();
         rows.push(batteryRow(isPump ? t('devices.pumpName', { name }) : t('devices.phoneName', { name }),
             h('span', { className: `kv__val ${tone}`, title: state.clock.dateTimeLabel(sent) }, t('devices.batteryValue', { pct: battery, ago: ago(sent) }))));

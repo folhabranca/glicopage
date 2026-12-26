@@ -9,7 +9,7 @@ import { decAuto } from '../units.js';
 import { ago } from '../today.js';
 import { detectTherapy } from '../insulin.js';
 import { AGE_EVENTS } from '../ages.js';
-import { isoParam, timeOf } from '../treatment.js';
+import { appLabel, isoParam, timeOf } from '../treatment.js';
 import { writeFailure } from '../api.js';
 import {
     SITES, linkSites, pendingDoses, lastUse, suggestNext, recentUse, todaySites, buildSiteLink,
@@ -195,7 +195,7 @@ function openSiteDialog(entry, data) {
     dialogDose = entry;
     dialogData = data;
     dialogSite = null;
-    const by = entry.dose.enteredBy ? t('sites.doseBy', { app: entry.dose.enteredBy }) : '';
+    const by = entry.dose.enteredBy ? t('sites.doseBy', { app: appLabel(entry.dose.enteredBy) }) : '';
     setText('site-dialog-dose', `${doseText(entry)}${by}`);
     setText('site-dialog-suggest', data.suggested ? t('sites.suggested', { site: siteText(data.suggested) }) : '');
     setText('site-dialog-error', '');

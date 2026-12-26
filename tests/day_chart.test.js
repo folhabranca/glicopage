@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { dailyInsulin } from '../app/js/insulin.js';
-import { dayMarks, dayInsulinSeries, dayCobSeries } from '../app/js/daily.js';
+import { dayMarks, dayEvents, dayInsulinSeries, dayCobSeries } from '../app/js/daily.js';
+import { buildSiteLink, buildSensorMark, withSite } from '../app/js/sites.js';
 import { iobCurve } from '../app/js/today.js';
 import { makeClock } from '../app/js/clock.js';
 
@@ -98,4 +99,20 @@ Deno.test('dayMarks: eventos com duração viram faixas (cortadas no dia), os po
     ].sort((a, b) => a[1] - b[1]));
     assert.deepEqual(m.marks.map(x => x.text), ['Troca de cânula', 'Troca de perfil: Doente', 'Almoço fora', 'pizza']);
     assert.deepEqual(m.bg.map(b => b.glucose), [108]);
+});
+
+Deno.test('dayMarks: o local da aplicação e o do sensor não vão para o gráfico; a anotação da pessoa fica, e a lista do dia mostra tudo', () => {
+    const at = D1 + 8 * 3600e3;
+    const created_at = new Date(at).toISOString();
+    const site = 'Local da aplicação: Abdômen, esquerda, acima do umbigo';
+    const own = notes => withSite({ eventType: 'Correction Bolus', insulin: 2, enteredBy: 'GlicoPage', created_at, notes }, 'abd-ul', site);
+    const list = [
+        buildSiteLink({ _id: 'x', insulin: 3, created_at }, 'thigh-r', 'Local da aplicação: Coxa direita (3 U, 08:00)'),
+        { ...buildSensorMark('arm-l', 'Local do sensor: Braço esquerdo', at), created_at },
+        own(undefined),
+        own('antes do treino · corrida'),
+        { eventType: 'Note', notes: 'dor de cabeça', created_at }
+    ];
+    assert.deepEqual(dayMarks(list, D1, D1 + DAY - 1).marks.map(m => m.text), ['antes do treino · corrida', 'dor de cabeça']);
+    assert.equal(dayEvents(list, D1, D1 + DAY - 1).length, 5);
 });

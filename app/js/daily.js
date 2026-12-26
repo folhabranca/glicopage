@@ -4,6 +4,7 @@
 import { summarize, cgmEvents, detectInterval, sensorCoverage } from './stats.js';
 import { num as toNumber, timeOf, isSmb } from './treatment.js';
 import { iobCurve, cobCurve, sensorCobCurve } from './today.js';
+import { isSiteLink, isSensorMark, ownNotes } from './sites.js';
 import { dec, decAuto } from './units.js';
 import { t, K } from './i18n.js';
 
@@ -223,7 +224,10 @@ export function dayMarks(treatments, from, to) {
         }
     }
     if (suspendedAt !== null) spans.push({ from: Math.max(from, suspendedAt), to, text: t('event.pumpSuspended'), kind: 'suspend' });
-    for (const e of dayEvents(treatments, from, to)) {
+    // O local da aplicação e o do sensor são textos longos, um por dose: no gráfico se cobriam uns aos
+    // outros. Ficam só em "Registros do dia"; a anotação da pessoa na mesma dose continua no gráfico.
+    const noted = list.map(x => x.tr).filter(tr => !isSiteLink(tr) && !isSensorMark(tr)).map(tr => ({ ...tr, notes: ownNotes(tr) }));
+    for (const e of dayEvents(noted, from, to)) {
         if (e.glucose !== null) { bg.push({ time: e.time, glucose: e.glucose }); continue; }
         // os de duração já são faixas
         if (['Suspend Pump', 'Resume Pump'].includes(e.type)) continue;

@@ -336,6 +336,16 @@ async function tests(page) {
     check('status do servidor fica no botão de conexão, e a luz mostra a saúde', header.checks && /^led (on|warn|bad)$/.test(header.led) && header.label.startsWith('Conectado'), JSON.stringify(header));
     check('alarmes no sino do cabeçalho; Tempo real com glicose, IOB e último bolus e carboidrato', header.alarmInHeader && header.liveClean && header.iob
         && /\d U · há/.test(header.lastBolus) && /\d g · há/.test(header.lastCarbs), JSON.stringify(header));
+    // O Glucy assina "JugglucoNG": a página mostra o nome atual e diz que a bateria é a do celular
+    const glucy = await page.eval(`
+        const { renderDevices } = await import('/js/ui/devices.js');
+        const before = [...$('batteries').children], lines = [];
+        renderDevices([{ device: 'JugglucoNG', created_at: new Date().toISOString(), uploader: { battery: 17 } }], lines);
+        const list = $('batteries').textContent;
+        $('batteries').replaceChildren(...before);
+        return { list, lines: lines.map(l => l.text) };`);
+    check('bateria do celular com o Glucy: nome atual do app na lista e no aviso', /^Glucy \(celular\)17% · agora$/.test(glucy.list)
+        && glucy.lines.join() === 'O celular com o Glucy está com 17% de bateria.', JSON.stringify(glucy));
     // Perde a comunicação no meio (o Nightscout para de responder, a internet continua): o botão diz
     // "Sem comunicação" com a luz vermelha, e a mensagem não fala de CORS. Volta sozinho
     await page.send('Network.enable');
@@ -773,7 +783,7 @@ async function tests(page) {
         /^Métricas que melhoraram: \d+ · que pioraram: \d+\.$/.test(adjust.status) && /comparado com/.test(adjust.subtitle)
         && adjust.compare.includes('Tempo no alvo') && adjust.compare.includes('Insulina por dia') && adjust.trends.every(v => ['melhorou', 'piorou', 'igual', 'mudou'].includes(v))
         && adjust.meals.includes('Café da manhã (05–09h)') && adjust.meals.includes('Almoço (11–15h)') && adjust.mealsChart
-        && /Noites usadas/.test(adjust.overnight) && /Ver cada madrugada e o motivo/.test(adjust.overnight) && adjust.overnightChart
+        && /Noites usadas/.test(adjust.overnight) && /Subida da manhã\d+ de \d+/.test(adjust.overnight) && /Ver cada madrugada e o motivo/.test(adjust.overnight) && adjust.overnightChart
         && /Fora: \d+ com comida perto/.test(adjust.corrections) && /Nenhuma dose com o local registrado/.test(adjust.sites)
         && JSON.stringify(adjust.data) === JSON.stringify([['Leituras do sensor', 'suficiente'], ['Carboidratos', 'suficiente'], ['Bolus', 'suficiente'], ['Basal', 'suficiente'],
             ['Glicemia de dedo', 'suficiente'], ['Trocas de sensor', 'suficiente'], ['Locais de aplicação', 'ausente']])

@@ -56,6 +56,8 @@ const markedLong = t => t.isBasalInsulin === true || /^\s*long-acting\s*$/i.test
 // regras abaixo só valem para o que ele assina: os registros do xDrip, do AAPS e do Juggluco não mudam.
 const GLUCY = /^(?:jugglucong|glucy)$/i;
 export const isGlucyName = name => typeof name === 'string' && GLUCY.test(name.trim());
+// O nome do app para mostrar: "Glucy", que é como a pessoa o conhece; os outros, como vieram
+export const appLabel = name => (isGlucyName(name) ? 'Glucy' : name);
 const isGlucy = t => isGlucyName(t.app) || isGlucyName(t.enteredBy);
 // O que ele escreve no começo das notas, antes da observação da pessoa (separadas por " | ")
 const GLUCY_NOTE = /^\s*(?:(?:long|rapid)-acting|basal injection: .*? [\d.]+ U)\s*(?:\|\s*|$)/i;

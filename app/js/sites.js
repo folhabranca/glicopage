@@ -60,6 +60,14 @@ export function withSite(payload, site, text) {
     return { ...payload, [SITE_FIELD]: site, notes: payload.notes ? `${text} · ${payload.notes}` : text };
 }
 
+// Só o que a pessoa escreveu nas notas de uma dose do GlicoPage, sem o local que withSite põe antes
+export function ownNotes(tr) {
+    const notes = typeof tr?.notes === 'string' ? tr.notes : '';
+    if (!isSite(tr?.[SITE_FIELD]) || tr.enteredBy !== 'GlicoPage') return notes;
+    const cut = notes.indexOf(' · ');
+    return cut < 0 ? '' : notes.slice(cut + 3);
+}
+
 // Junta doses e locais: cada dose com o seu local (ou null), e os registros à parte cuja dose sumiu
 // (apagada no xDrip). `treatments`: tudo o que foi baixado, sem ordem certa e com repetidos.
 export function linkSites(treatments) {

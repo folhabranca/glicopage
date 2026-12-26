@@ -2,7 +2,7 @@
 // (JournalTreatmentTransfer.kt e NightscoutIobDeviceStatus.java, versão 1.3.4-Alpha)
 import assert from 'node:assert/strict';
 import { makeClock } from '../app/js/clock.js';
-import { normalizeTreatment, normalizeTreatments } from '../app/js/treatment.js';
+import { appLabel, normalizeTreatment, normalizeTreatments } from '../app/js/treatment.js';
 import { insulinOnBoard, todaySummary } from '../app/js/today.js';
 import { dailyInsulin, detectTherapy } from '../app/js/insulin.js';
 import { dayEvents, dayMarks } from '../app/js/daily.js';
@@ -110,4 +110,9 @@ Deno.test('Glucy: as regras dele não mexem nos registros do xDrip, do AAPS nem 
     assert.equal(pen.eventType, '<none>');
     const jug = normalizeTreatment({ eventType: '<none>', enteredBy: 'Juggluco', created_at: iso(D), notes: 'Long-Acting', insulin: 10, insulinType: 'Basal' });
     assert.equal(jug.basalInjection, 10);
+});
+
+Deno.test('o nome do app aparece como Glucy; os outros, como vieram', () => {
+    for (const name of ['JugglucoNG', 'jugglucong ', 'Glucy']) assert.equal(appLabel(name), 'Glucy');
+    for (const name of ['Juggluco', 'xDrip-DexcomG5', 'openaps://Pixel', '', undefined]) assert.equal(appLabel(name), name);
 });

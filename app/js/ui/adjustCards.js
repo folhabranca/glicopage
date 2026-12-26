@@ -7,7 +7,7 @@ import { t, K } from '../i18n.js';
 import { fmtBg, unitLabel, dec, toDisplay, isMmol } from '../units.js';
 import { detectInterval } from '../stats.js';
 import { mealReport } from '../meals.js';
-import { overnightReport, DRIFT_MGDL_H } from '../overnight.js';
+import { overnightReport, DRIFT_MGDL_H, MORNING_RISE } from '../overnight.js';
 import { correctionReport, EFFECT_HOURS } from '../corrections.js';
 import { siteReport } from '../sites.js';
 import { detectLoop } from '../insulin.js';
@@ -158,10 +158,12 @@ function renderOvernight(ctx, loop) {
             stat(t('overnight.change'), t('overnight.perHour', { v: delta(rate) }), t('overnight.startEnd', { start: bg(r.meanStart), end: bg(r.meanEnd), unit: unitLabel() })),
             stat(t('overnight.halves'), `${delta(r.firstHalf)} · ${delta(r.secondHalf)}`, t('overnight.halvesHint')),
             stat(t('overnight.risingFalling'), `${pct(r.rising)} · ${pct(r.falling)}`, t('overnight.risingFallingHint', { v: fmtBg(DRIFT_MGDL_H) })),
-            stat(t('overnight.lowNights'), pct(r.lowNights), t('overnight.lowNightsHint', { limit: fmtBg(70) }))
+            stat(t('overnight.lowNights'), pct(r.lowNights), t('overnight.lowNightsHint', { limit: fmtBg(70) })),
+            stat(t('overnight.morning'), r.morning.count ? t('overnight.cleanOf', { clean: r.morning.rose, total: r.morning.count }) : dash,
+                r.morning.count ? t('overnight.morningHint', { limit: fmtBg(MORNING_RISE), v: delta(r.morning.median) }) : t('overnight.morningNone'))
         ),
         h('p', { className: 'mt' }, [trend, dawn, loop ? loopNote(loop, K('overnight.loop'), K('overnight.loopNoName')) : ''].filter(Boolean).join(' ')),
-        h('p', { className: 'hint mt' }, [t('overnight.window'), r.lateStarts ? t('overnight.lateStarts', { count: r.lateStarts }) : ''].filter(Boolean).join(' ')),
+        h('p', { className: 'hint mt' }, [t('overnight.window'), r.lateStarts ? t('overnight.lateStarts', { count: r.lateStarts }) : '', r.earlyEnds ? t('overnight.earlyEnds', { count: r.earlyEnds }) : ''].filter(Boolean).join(' ')),
         nightList(r)
     );
     const theme = chartTheme();
@@ -180,7 +182,7 @@ function renderOvernight(ctx, loop) {
             responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
             plugins: { legend: { display: false }, tooltip: { filter: i => i.datasetIndex === 2, callbacks: { title: items => hhmm(items[0].raw.x), label: c => ` ${t('overnight.median')}: ${bg(r.curve[c.dataIndex].median)} ${unitLabel()}` } } },
             scales: {
-                x: { type: 'linear', min: 0, max: 360, grid: { color: theme.grid }, ticks: { color: theme.label, stepSize: 60, callback: v => hhmm(v) } },
+                x: { type: 'linear', min: 0, max: Math.max(360, ...r.curve.filter(c => c.median !== null).map(c => Math.ceil(c.min / 60) * 60)), grid: { color: theme.grid }, ticks: { color: theme.label, stepSize: 60, callback: v => hhmm(v) } },
                 y: { grid: { color: theme.grid }, ticks: { color: theme.label }, title: axisTitle(t('chart.glucoseAxis', { unit: unitLabel() }), theme) }
             }
         }
@@ -202,7 +204,13 @@ function outText(r) {
 // Cada madrugada: usada (com a variação) ou fora (com o primeiro carboidrato ou bolus, ou o sensor)
 function nightList(r) {
     const time = ms => state.clock.timeLabel(ms);
-    const why = n => (n.clean ? (n.from > n.day ? t('overnight.since', { v: delta(n.perHour), time: time(n.from) }) : t('overnight.perHour', { v: delta(n.perHour) }))
+    // "+2/h, desde 01:30 · até 05:20 · manhã: +12 até 07:40"
+    const used = n => [
+        n.from > n.day ? t('overnight.since', { v: delta(n.perHour), time: time(n.from) }) : t('overnight.perHour', { v: delta(n.perHour) }),
+        n.to < n.day + 6 * 3600e3 && t('overnight.until', { time: time(n.to) }),
+        n.morning && t('overnight.morningItem', { v: delta(n.morning.rise), time: time(n.morning.until) })
+    ].filter(Boolean).join(' · ');
+    const why = n => (n.clean ? used(n)
         : n.meal ? t('overnight.reasonFood', { g: Math.round(n.meal.carbs), time: time(n.meal.at) })
             : n.dose ? t('overnight.reasonBolus', { u: dec(n.dose.insulin, n.dose.insulin % 1 ? 1 : 0), time: time(n.dose.at) })
                 : t('overnight.reasonSensor', { pct: dec(n.coverage * 100, 0) }));
