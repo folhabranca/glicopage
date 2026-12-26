@@ -4,7 +4,11 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
-## Próxima versão
+## 0.021 — 26/12/2026
+
+O gráfico da glicose diz até quando ficar atento à insulina, sem textos por cima, e o pico padrão da ultrarrápida passa a 75 min.
+
+### Tempo real, Diário e Relatório
 
 - **Fique atento:** o gráfico da glicose mostra só uma faixa clara, de quando a insulina começa a agir (45 min depois do bolus, ajustável em "alterar" da insulina ativa) até o fim da ação forte. O horário vai numa linha acima do gráfico: "Fique atento até 14:27". Os rótulos "insulina forte" e "pico", que as doses cobriam no celular, saem dali; o pico continua no gráfico da insulina.
 - **Pico padrão da ultrarrápida em 75 min** (era 55, o do AAPS): mais perto da bula da Fiasp, que mede o efeito mais forte a partir de 91 min. Com as mesmas doses, a insulina ativa aparece um pouco maior e dura mais. Quem já escolheu outro pico continua com o seu.
