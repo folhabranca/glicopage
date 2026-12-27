@@ -31,16 +31,20 @@ export function historyStart(now, dayStart, hours = 12) {
 // maior só acontece com o 24 h escolhido, para não deixar mais lenta a abertura de quem não o usa.
 export const fetchHours = hours => Math.max(12, hours);
 
-// Leituras das últimas `hours` horas, contadas da mais recente (sensor de 1 ou de 5 min)
-export function chartWindow(readings, hours = 3) {
+// Leituras das últimas `hours` horas, contadas da mais recente (sensor de 1 ou de 5 min) ou de `now`
+export function chartWindow(readings, hours = 3, now = null) {
     if (!readings?.length) return [];
-    const from = windowStart(readings, hours);
+    const from = now === null ? windowStart(readings, hours) : now - hours * 60 * MIN;
     return readings.filter(r => r.timeMs >= from);
 }
 
-// Início do eixo do gráfico: a leitura mais nova menos o período, e não a primeira leitura do
-// período. Com o sensor sem enviar por horas, o de 6 h começava na mesma leitura que o de 3 h
-// (só mudavam os rótulos); assim o buraco aparece, e cada período mostra o tempo que diz.
+// Eixo do gráfico: do período escolhido até agora, com uma folga à direita, ou até o fim da projeção
+// (`end`). Conta do horário atual, e não da leitura mais nova: com o sensor sem enviar, o eixo parava
+// nela e o que veio depois (um bolus, a insulina agindo) ficava de fora. O vazio mostra há quanto
+// tempo não chega leitura.
+export const liveWindow = ({ hours, now, end = 0 }) => ({ min: now - hours * 60 * MIN, max: Math.max(end, now + HALF_HOUR) });
+
+// Começo do período contado da leitura mais nova, e não da primeira leitura dele
 export function windowStart(readings, hours = 3) {
     return readings?.length ? readings[readings.length - 1].timeMs - hours * 60 * MIN : NaN;
 }

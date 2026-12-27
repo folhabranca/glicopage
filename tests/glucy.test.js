@@ -116,3 +116,20 @@ Deno.test('o nome do app aparece como Glucy; os outros, como vieram', () => {
     for (const name of ['JugglucoNG', 'jugglucong ', 'Glucy']) assert.equal(appLabel(name), 'Glucy');
     for (const name of ['Juggluco', 'xDrip-DexcomG5', 'openaps://Pixel', '', undefined]) assert.equal(appLabel(name), name);
 });
+
+Deno.test('carboidratos, proteína e gordura: no máximo uma casa decimal, de qualquer app', () => {
+    // o Glucy manda 41,6 g como 41,599998474121094 (número de precisão simples)
+    const meal = normalizeTreatment({ eventType: 'Meal Bolus', app: 'JugglucoNG', enteredBy: 'JugglucoNG', created_at: iso(D), carbs: 41.599998474121094, protein: 12.300000190734863, fat: '7.25' });
+    assert.equal(meal.carbs, 41.6);
+    assert.equal(meal.protein, 12.3);
+    assert.equal(meal.fat, 7.3);
+    assert.equal(normalizeTreatment({ enteredBy: 'xdrip', created_at: iso(D), carbs: 30.04 }).carbs, 30);
+    // o que já tem até uma casa volta como veio, e o registro original não muda
+    const plain = { enteredBy: 'xdrip', created_at: iso(D), carbs: 40.5, protein: null, fat: '' };
+    assert.equal(normalizeTreatment(plain), plain);
+    const raw = { enteredBy: 'xdrip', created_at: iso(D), carbs: 41.599998474121094 };
+    normalizeTreatment(raw);
+    assert.equal(raw.carbs, 41.599998474121094);
+    // um resto minúsculo não vira refeição de 0 g nem some
+    assert.equal(normalizeTreatment({ created_at: iso(D), carbs: 0.04 }).carbs, 0.1);
+});

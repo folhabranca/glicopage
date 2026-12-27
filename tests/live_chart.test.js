@@ -1,6 +1,6 @@
 // tests/live_chart.test.js
 import assert from 'node:assert/strict';
-import { chartWindow, windowStart, liveRange, treatmentMarkers, markerGroups, tickStepMinutes, liveHours, historyStart, fetchHours, gapLimit, withGaps } from '../app/js/liveChart.js';
+import { chartWindow, windowStart, liveWindow, liveRange, treatmentMarkers, markerGroups, tickStepMinutes, liveHours, historyStart, fetchHours, gapLimit, withGaps } from '../app/js/liveChart.js';
 
 const MIN = 60 * 1000;
 const NOW = Date.UTC(2026, 10, 1, 15, 0);
@@ -133,4 +133,26 @@ Deno.test('gráfico do Tempo real: o eixo começa no início do período, mesmo 
     assert.equal(chartWindow(readings, 6)[0].timeMs, chartWindow(readings, 3)[0].timeMs);
     assert.notEqual(windowStart(readings, 6), windowStart(readings, 3));
     assert.ok(Number.isNaN(windowStart([], 3)));
+});
+
+Deno.test('gráfico do Tempo real: sem leituras novas, o eixo segue o horário atual, e o vazio aparece', () => {
+    const H = 60 * MIN;
+    // leituras até 2h37 atrás (o sensor foi reiniciado e nada mais chegou)
+    const readings = every(1, 600).map(r => ({ ...r, timeMs: r.timeMs - 157 * MIN }));
+    for (const hours of [3, 6, 12, 24]) {
+        assert.deepEqual(liveWindow({ hours, now: NOW }), { min: NOW - hours * H, max: NOW + 30 * MIN }, `${hours} h`);
+    }
+    const { min } = liveWindow({ hours: 3, now: NOW });
+    assert.equal(chartWindow(readings, 3, NOW).length, 24); // só os 23 min que ainda cabem nas 3 h
+    assert.ok(chartWindow(readings, 3, NOW).every(r => r.timeMs >= min));
+    // com a projeção, vai até o fim dela
+    assert.equal(liveWindow({ hours: 3, now: NOW, end: NOW + 88 * MIN }).max, NOW + 88 * MIN);
+    // parado há mais tempo que o período: nenhuma leitura, mas o eixo continua o de agora
+    assert.deepEqual(chartWindow(readings, 3, NOW + 5 * H), []);
+});
+
+Deno.test('marcas do gráfico: um bolus depois da última leitura aparece na altura dela', () => {
+    const old = [{ timeMs: NOW - 200 * MIN, val: 148 }];
+    const marks = treatmentMarkers([{ insulin: 6.5, carbs: 41.6, created_at: at(NOW - 40 * MIN) }], old, NOW - 180 * MIN, NOW);
+    assert.deepEqual(marks.map(m => [m.kind, m.amount, m.y]), [['bolus', 6.5, 148], ['carbs', 41.6, 148]]);
 });

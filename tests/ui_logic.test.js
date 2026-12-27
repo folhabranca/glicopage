@@ -35,6 +35,8 @@ Deno.test('careportal: tipo de evento e glicose sempre em mg/dL', () => {
     assert.equal(bg.glucose, 112);
     assert.equal(bg.glucoseType, 'Finger');
     assert.equal(buildTreatment({ carbs: NaN, insulin: 2, glucoseMgdl: 140, notes: '', now }).eventType, 'Correction Bolus');
+    // vai ao Nightscout com uma casa decimal
+    assert.equal(buildTreatment({ carbs: 41.599998474121094, insulin: NaN, glucoseMgdl: NaN, notes: '', now }).carbs, 41.6);
     const note = buildTreatment({ carbs: NaN, insulin: NaN, glucoseMgdl: NaN, notes: 'exercício', now });
     assert.deepEqual(note, { eventType: 'Note', notes: 'exercício', enteredBy: 'GlicoPage', created_at: now.toISOString() });
 });

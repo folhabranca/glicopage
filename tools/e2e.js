@@ -1256,6 +1256,25 @@ async function tests(page) {
         const chart = Chart.getChart($('forecast-chart'));
         return { note: $('forecast-note').textContent, detail: $('forecast-detail').textContent, detailShown: !$('forecast-detail').classList.contains('hidden'), noteH: $('forecast-note').getBoundingClientRect().height, band: chart.data.datasets.filter(d => /Faixa/.test(d.label)).map(d => d.data.length),
             projection: chart.data.datasets.find(d => d.label === 'Projeção')?.data.length };`);
+    // Página aberta com o sensor já parado: o eixo dos dois gráficos segue o horário atual, com o vazio
+    // desde a última leitura; parado há mais tempo que as 3 h do gráfico, só o eixo e as marcas
+    const silent = [];
+    for (const minutes of [90, 240]) {
+        await fetch(`${NS}/__control?stale=${minutes}`);
+        await page.goto(SITE);
+        silent.push(await page.eval(`${CONNECT(NS, true)} $('nav-live').click();
+            const chart = () => Chart.getChart($('forecast-chart'));
+            for (let i = 0; i < 100 && !(/^Sem projeção/.test($('forecast-note').textContent) && chart()); i++) await wait(100);
+            await wait(500);
+            const min = ms => Math.round((ms - Date.now()) / 60000);
+            const data = chart().data.datasets.find(d => d.id === 'readings').data.filter(p => p.y !== null);
+            return { from: min(chart().scales.x.min), to: min(chart().scales.x.max), last: data.length ? min(data[data.length - 1].x) : null,
+                insulin: min(Chart.getChart($('live-insulin-chart')).scales.x.max) };`));
+    }
+    await fetch(`${NS}/__control?stale=0`);
+    check('sensor parado: o gráfico vai até o horário atual e mostra o vazio, mesmo sem nenhuma leitura no período',
+        silent.every(a => Math.abs(a.from + 180) <= 1 && Math.abs(a.to - 30) <= 1 && a.insulin === a.to)
+        && silent[0].last <= -90 && silent[0].last >= -97 && silent[1].last === null, JSON.stringify(silent));
     await fetch(`${NS}/__control?noLoop=0&history=0`);
     await page.goto(SITE);
     await page.eval(`${CONNECT(NS, true)} $('nav-live').click(); await wait(1500);`);

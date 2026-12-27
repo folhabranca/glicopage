@@ -360,7 +360,12 @@ export function initLive() {
     // Trocou entre Wi-Fi e dados móveis (Chrome do Android): a próxima conferência já usa o intervalo
     // da rede nova (checkInterval). Só reagenda o que estava esperando, sem buscar nada agora.
     navigator.connection?.addEventListener?.('change', () => { if (refreshTimer && lastResults) scheduleRefresh(); });
-    setInterval(() => { if (!document.hidden) paintNow(); }, 60 * 1000);
+    setInterval(() => {
+        if (document.hidden) return;
+        paintNow();
+        // sem leitura nova não há busca completa, que redesenha o gráfico: o eixo anda por aqui
+        if (last.entries?.length && !last.preview && shownFreshness !== 'fresh') renderForecast(last);
+    }, 60 * 1000);
 }
 
 // Desenha a aba a partir das respostas (também usado ao trocar unidade/tema)

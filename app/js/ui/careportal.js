@@ -1,6 +1,6 @@
 // Aba "Careportal": tratamentos recentes, lançamento e exclusão.
 import { fromDisplay, parseDecimal, unitLabel, isMmol, fmtBg, mmolToMgdl, normalizeUnits, MMOL, dec, decAuto, plainNumber } from '../units.js';
-import { timeOf } from '../treatment.js';
+import { timeOf, roundAmount } from '../treatment.js';
 import { writeFailure } from '../api.js';
 import { $, h, show, setText, setClass } from '../dom.js';
 import { state, onRedraw, onReset } from '../state.js';
@@ -150,7 +150,7 @@ const EVENT_BY_FIELD = [['carbs', 'Meal Bolus'], ['insulin', 'Correction Bolus']
 
 export function buildTreatment({ carbs, insulin, glucoseMgdl, notes, now = new Date() }) {
     const fields = {
-        ...(isFinite(carbs) && { carbs }),
+        ...(isFinite(carbs) && { carbs: roundAmount(carbs, 1) }),
         ...(isFinite(insulin) && { insulin }),
         ...(isFinite(glucoseMgdl) && { glucose: glucoseMgdl, glucoseType: 'Finger', units: 'mg/dl' }),
         ...(notes && { notes })

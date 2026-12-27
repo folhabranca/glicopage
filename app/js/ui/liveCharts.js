@@ -8,7 +8,7 @@ import { $, local, setText, show, chartTheme } from '../dom.js';
 import { state } from '../state.js';
 import { replaceChart, pointColor, zonesPlugin, axisTitle, hourLabels, isNarrow, readoutTooltip, timedTooltip, timeCursor } from './charts.js';
 import { withAlpha } from '../palette.js';
-import { chartWindow, windowStart, liveRange, treatmentMarkers, markerGroups, tickStepMinutes, liveHours, gapLimit, withGaps } from '../liveChart.js';
+import { chartWindow, liveWindow, liveRange, treatmentMarkers, markerGroups, tickStepMinutes, liveHours, gapLimit, withGaps } from '../liveChart.js';
 import { ago, attentionSpan, attentionWindows, bolusSeries, currentActionWindow, pendingActionWindows, doseActionWindows, CURVES } from '../today.js';
 import { attentionMinutes, curveOptions } from './insulinCurve.js';
 import { t, K } from '../i18n.js';
@@ -170,10 +170,12 @@ export function renderForecast(last) {
     setText('forecast-title', t('live.lastHours', { count: hours }));
     for (const btn of document.querySelectorAll('#live-hours button')) btn.setAttribute('aria-pressed', String(Number(btn.dataset.hours) === hours));
     // Pelo tempo, com sensor de 1 ou de 5 min; além de 3 h, o histórico do dia completa as recentes
-    const history = chartWindow(last.history?.length ? last.history : readings, hours);
-    const newest = history[history.length - 1];
-    const fromDevice = devicePrediction(last.deviceStatus);
     const allReadings = last.history?.length ? last.history : readings;
+    const now = Date.now();
+    // vazio quando o sensor parou há mais tempo que o período escolhido
+    const history = chartWindow(allReadings, hours, now);
+    const newest = allReadings[allReadings.length - 1];
+    const fromDevice = devicePrediction(last.deviceStatus);
     // Sem o loop, pelas curvas parecidas (forecast.js, analogForecast): o que a glicose fez depois dos
     // momentos dos últimos 30 dias mais parecidos com agora, com a insulina registrada. Até o histórico chegar (ou com menos de ~3 dias dele), pelo hábito: a glicose
     // voltando ao que costuma ser neste horário nos últimos 14 dias. A estimativa com IOB/COB
@@ -214,23 +216,20 @@ export function renderForecast(last) {
     };
     const bandLo = band && projected.length ? [point(newest), ...future.map(p => bandAt(p, 'lo'))] : [];
     const bandHi = band && projected.length ? [point(newest), ...future.map(p => bandAt(p, 'hi'))] : [];
-    const from = windowStart(history, hours);
-    const markers = treatmentMarkers(last.treatments, history, from, Date.now());
+    const xRange = liveWindow({ hours, now, end: future.length ? future[future.length - 1].timeMs : 0 });
+    const markers = treatmentMarkers(last.treatments, allReadings, xRange.min, now);
     const bolus = markers.filter(m => m.kind === 'bolus').map(m => ({ ...point({ timeMs: m.timeMs, val: m.y }), amount: m.amount }));
     const carbs = markers.filter(m => m.kind === 'carbs').map(m => ({ ...point({ timeMs: m.timeMs, val: m.y }), amount: m.amount }));
     const theme = chartTheme();
     const span = liveRange([...history.map(p => p.val), ...future.map(p => p.val)], RANGES);
     // a faixa não estica a escala: ela é cortada nas bordas do gráfico
     const segColor = fallback => ({ borderColor: c => (c.p1.raw?.y === undefined ? fallback : pointColor(c.p1.raw.y, fallback)) });
-    const end = future.length ? future[future.length - 1].timeMs : newest.timeMs;
-    const xRange = { min: from, max: Math.max(end, newest.timeMs + 30 * 60 * 1000) };
     const { curve, peak } = curveOptions();
     // Sem a curva escolhida, nenhuma curva de insulina: o gráfico dela fica vazio, pedindo a escolha
     const insulin = curve === null
         ? { times: [], layers: [], dia: null }
         : bolusSeries({ treatments: last.treatments, from: xRange.min, to: xRange.max, dia: last.profile?.dia, curve, peak });
     const activity = sumLayers(insulin, 'activity');
-    const now = Date.now();
     // Uma fase forte por dose, nos dois gráficos. Pela soma das doses, uma dose nova logo depois do
     // pico da anterior alongava a fase forte dela e ficava sem pico próprio. No da insulina, todas as
     // fases, com o pico marcado na curva somada; no da glicose, o período de atenção, até terminar.

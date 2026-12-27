@@ -78,8 +78,24 @@ function fromGlucy(t) {
     return out;
 }
 
-export function normalizeTreatment(raw) {
-    if (!raw || typeof raw !== 'object') return raw;
+// Casas decimais que o app usa: carboidratos, proteína e gordura com uma; insulina com três (há bomba
+// com passo de 0,025 U). O Glucy grava em precisão simples, e 41,6 g chegam como 41,599998474121094.
+// Uma quantidade maior que zero nunca vira zero.
+const DECIMALS = { carbs: 1, protein: 1, fat: 1, insulin: 3 };
+export function roundAmount(value, digits) {
+    const n = num(value, NaN);
+    const scale = 10 ** digits;
+    return n > 0 ? Math.max(1, Math.round(n * scale)) / scale : value;
+}
+function withRoundedAmounts(t) {
+    const changed = Object.entries(DECIMALS).map(([key, digits]) => [key, roundAmount(t[key], digits)])
+        .filter(([key, value]) => value !== t[key] && value !== num(t[key], NaN));
+    return changed.length ? { ...t, ...Object.fromEntries(changed) } : t;
+}
+
+export function normalizeTreatment(original) {
+    if (!original || typeof original !== 'object') return original;
+    const raw = withRoundedAmounts(original);
     const t = isGlucy(raw) ? fromGlucy(raw) : raw;
     if (isPriming(t)) return { ...t, insulin: null, primingInsulin: num(t.insulin, 0) };
     // A marca do Juggluco não é uma observação da pessoa
