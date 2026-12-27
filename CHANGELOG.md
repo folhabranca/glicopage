@@ -4,7 +4,7 @@ As mudanças do GlicoPage, da mais nova para a mais antiga. O número da versão
 
 > ⚠️ O GlicoPage está em desenvolvimento: nem tudo foi testado ou validado por profissionais de saúde. Confira os números com o seu equipamento e a sua equipe de saúde antes de decidir. A página não sugere doses.
 
-## Próxima versão
+## 0.022 — 27/12/2026
 
 - **Gráfico do Tempo real no horário atual:** com o sensor sem enviar, o gráfico parava na última leitura. Agora ele segue até agora, com um vazio desde a última leitura, e mostra os bolus e a insulina agindo depois dela.
 - **Carboidratos com uma casa decimal:** 41,6 g vindos do Glucy apareciam como 41,599998474121094 g. Vale para carboidratos, proteína e gordura, e as doses de insulina ficam com até três casas.
